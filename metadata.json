@@ -1,0 +1,6 @@
+{
+  "name": "Persona AI Studio",
+  "description": "Develop and chat with your own custom LLM personas. Customize instructions, temperature, and personality.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
