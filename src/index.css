@@ -1,9 +1,9 @@
 @import "tailwindcss";
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600&family=Outfit:wght@400;500;600;700&family=Rajdhani:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
 
 @theme {
-  --font-sans: "Outfit", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Bebas Neue", "Rajdhani", "Outfit", "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   
   --animate-pulse-heavy: pulse-heavy 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
@@ -22,49 +22,345 @@
 
 @layer base {
   :root {
-    --app-bg: #020205;
-    --sidebar-bg: #080812;
-    --panel-bg: #0a0a1a;
-    --input-bg: #050510;
+    --app-bg: #19191d;
+    --sidebar-bg: #202024;
+    --panel-bg: #28282d;
+    --input-bg: #1e1e22;
     --text-primary: #ffffff;
     --text-secondary: #e0e0f0;
   }
 
-  .light-theme {
-    --app-bg: #f3f4f6;
-    --sidebar-bg: #ffffff;
+  .connor-theme {
+    --app-bg: #ffffff;
+    --sidebar-bg: #f8fafc;
     --panel-bg: #ffffff;
-    --input-bg: #f9fafb;
-    --text-primary: #111827;
-    --text-secondary: #374151;
+    --input-bg: #f1f5f9;
+    --text-primary: #0f172a;
+    --text-secondary: #334155;
   }
 
   body {
-    @apply bg-[#020205] text-[#e0e0f0] antialiased selection:bg-red-500/30;
+    @apply bg-[#19191d] text-[#e0e0f0] antialiased selection:bg-red-500/30;
     font-family: var(--font-sans);
     background-image: 
       radial-gradient(at 0% 0%, rgba(239, 68, 68, 0.03) 0px, transparent 50%),
-      radial-gradient(at 100% 100%, rgba(225, 29, 72, 0.03) 0px, transparent 50%);
+      radial-gradient(at 100% 100%, rgba(25, 118, 210, 0.08) 0px, transparent 50%);
     background-color: var(--app-bg);
     color: var(--text-secondary);
   }
 
-  .light-theme body {
+  /* Overrides for dark backgrounds in non-light theme */
+  html:not(.connor-theme) .bg-\[\#020205\] { background-color: var(--app-bg) !important; }
+  html:not(.connor-theme) .bg-\[\#030308\] { background-color: var(--app-bg) !important; }
+  html:not(.connor-theme) .bg-\[\#080812\] { background-color: var(--sidebar-bg) !important; }
+  html:not(.connor-theme) .bg-\[\#050510\] { background-color: var(--input-bg) !important; }
+  html:not(.connor-theme) .bg-\[\#0b0c13\] { background-color: var(--panel-bg) !important; }
+  html:not(.connor-theme) .glass-panel { background-color: var(--panel-bg) !important; }
+
+  .connor-theme body {
     background-image: 
-      radial-gradient(at 0% 0%, rgba(239, 68, 68, 0.05) 0px, transparent 50%),
-      radial-gradient(at 100% 100%, rgba(225, 29, 72, 0.05) 0px, transparent 50%);
+      radial-gradient(at 0% 0%, rgba(14, 165, 233, 0.06) 0px, transparent 50%),
+      radial-gradient(at 100% 100%, rgba(14, 165, 233, 0.06) 0px, transparent 50%) !important;
+    background-color: var(--app-bg) !important;
+    color: var(--text-secondary) !important;
   }
 
-  /* Global light theme overrides */
-  .light-theme .bg-\[\#020205\] { background-color: var(--app-bg) !important; }
-  .light-theme .bg-\[\#080812\] { background-color: var(--sidebar-bg) !important; border-color: rgba(0,0,0,0.1) !important; }
-  .light-theme .bg-\[\#050510\] { background-color: var(--input-bg) !important; }
-  .light-theme .glass-panel { background-color: var(--panel-bg) !important; border-color: rgba(0,0,0,0.1) !important; }
-  .light-theme .text-white { color: var(--text-primary) !important; }
-  .light-theme .text-\[\#e0e0f0\] { color: var(--text-secondary) !important; }
-  .light-theme .border-white\/5 { border-color: rgba(0,0,0,0.05) !important; }
-  .light-theme .border-white\/10 { border-color: rgba(0,0,0,0.1) !important; }
-  .light-theme .bg-white\/5 { background-color: rgba(0,0,0,0.03) !important; }
+  /* Global Connor theme overrides */
+  .connor-theme .bg-\[\#020205\] { background-color: var(--app-bg) !important; }
+  .connor-theme .bg-\[\#030308\] { background-color: var(--app-bg) !important; }
+  .connor-theme .bg-\[\#080812\] { background-color: var(--sidebar-bg) !important; border-color: rgba(14, 165, 233, 0.12) !important; }
+  .connor-theme .bg-\[\#050510\] { background-color: var(--input-bg) !important; }
+  .connor-theme .glass-panel { background-color: var(--panel-bg) !important; border-color: rgba(14, 165, 233, 0.1) !important; }
+  .connor-theme .text-white { color: var(--text-primary) !important; }
+  .connor-theme .text-\[\#e0e0f0\] { color: var(--text-secondary) !important; }
+  .connor-theme .text-slate-100,
+  .connor-theme .text-slate-200,
+  .connor-theme .text-slate-250 { color: #1e293b !important; }
+  .connor-theme .text-slate-350,
+  .connor-theme .text-slate-300 { color: #334155 !important; }
+  .connor-theme .text-slate-400 { color: #475569 !important; }
+  .connor-theme .text-slate-500 { color: #64748b !important; }
+  .connor-theme .border-white\/5 { border-color: rgba(14, 165, 233, 0.06) !important; }
+  .connor-theme .border-white\/10 { border-color: rgba(14, 165, 233, 0.12) !important; }
+  .connor-theme .border-white\/20 { border-color: rgba(14, 165, 233, 0.18) !important; }
+  .connor-theme .bg-white\/5 { background-color: rgba(14, 165, 233, 0.04) !important; }
+  .connor-theme .bg-black\/10 { background-color: rgba(14, 165, 233, 0.01) !important; }
+  .connor-theme .bg-black\/20 { background-color: rgba(14, 165, 233, 0.02) !important; }
+  .connor-theme .bg-black\/30 { background-color: rgba(14, 165, 233, 0.04) !important; }
+  .connor-theme .bg-black\/40 { background-color: rgba(14, 165, 233, 0.03) !important; }
+  .connor-theme .bg-black\/45 { background-color: rgba(14, 165, 233, 0.04) !important; }
+  .connor-theme .bg-black\/60 { background-color: rgba(14, 165, 233, 0.04) !important; }
+  .connor-theme .bg-\[\#0b0c13\] { background-color: var(--panel-bg) !important; }
+
+  /* Red details turn to Cyberlife sky blue */
+  .connor-theme .text-red-400,
+  .connor-theme .text-red-500,
+  .connor-theme .text-red-600,
+  .connor-theme .group-hover\:text-red-400:hover,
+  .connor-theme .group-focus-within\:text-red-400:focus-within {
+    color: #0ea5e9 !important;
+  }
+
+  .connor-theme .bg-red-500,
+  .connor-theme .bg-red-600,
+  .connor-theme .bg-red-500\/10,
+  .connor-theme .bg-red-500\/20,
+  .connor-theme .bg-red-500\/5,
+  .connor-theme .bg-gradient-to-br.from-red-600.to-rose-600 {
+    background-color: #0ea5e9 !important;
+    background-image: none !important;
+    color: #ffffff !important;
+  }
+
+  .connor-theme .border-red-500,
+  .connor-theme .border-red-500\/10,
+  .connor-theme .border-red-500\/20,
+  .connor-theme .border-red-500\/30,
+  .connor-theme .border-red-500\/40,
+  .connor-theme .border-red-500\/45,
+  .connor-theme .border-red-500\/50 {
+    border-color: rgba(14, 165, 233, 0.25) !important;
+  }
+
+  .connor-theme .neon-glow,
+  .connor-theme .hover\:neon-glow:hover {
+    box-shadow: 0 0 15px rgba(14, 165, 233, 0.35) !important;
+  }
+
+  .connor-theme .custom-scrollbar {
+    scrollbar-color: rgba(14, 165, 233, 0.2) #f1f5f9;
+  }
+  .connor-theme .custom-scrollbar::-webkit-scrollbar-track {
+    background: #f1f5f9;
+  }
+  .connor-theme .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(14, 165, 233, 0.2);
+  }
+
+  .detroit-theme {
+    --app-bg: #19191d;
+    --sidebar-bg: #202024;
+    --panel-bg: #28282d;
+    --input-bg: #1e1e22;
+    --text-primary: #ffffff;
+    --text-secondary: #e0e0f0;
+  }
+
+  .detroit-theme body {
+    background-image: 
+      radial-gradient(at 0% 0%, rgba(234, 179, 8, 0.03) 0px, transparent 50%),
+      radial-gradient(at 100% 100%, rgba(25, 118, 210, 0.08) 0px, transparent 50%) !important;
+    background-color: var(--app-bg) !important;
+    color: var(--text-secondary) !important;
+  }
+
+  /* Global Detroit theme overrides */
+  .detroit-theme .bg-\[\#020205\] { background-color: var(--app-bg) !important; }
+  .detroit-theme .bg-\[\#030308\] { background-color: var(--app-bg) !important; }
+  .detroit-theme .bg-\[\#080812\] { background-color: var(--sidebar-bg) !important; border-color: rgba(234, 179, 8, 0.12) !important; }
+  .detroit-theme .bg-\[\#050510\] { background-color: var(--input-bg) !important; }
+  .detroit-theme .glass-panel { background-color: var(--panel-bg) !important; border-color: rgba(234, 179, 8, 0.1) !important; }
+  .detroit-theme .text-white { color: var(--text-primary) !important; }
+  .detroit-theme .text-\[\#e0e0f0\] { color: var(--text-secondary) !important; }
+  .detroit-theme .text-slate-350,
+  .detroit-theme .text-slate-300 { color: #fef08a !important; }
+  .detroit-theme .text-slate-400 { color: #a3a28b !important; }
+  .detroit-theme .text-slate-500 { color: #8c8b73 !important; }
+  .detroit-theme .border-white\/5 { border-color: rgba(234, 179, 8, 0.06) !important; }
+  .detroit-theme .border-white\/10 { border-color: rgba(234, 179, 8, 0.12) !important; }
+  .detroit-theme .border-white\/20 { border-color: rgba(234, 179, 8, 0.18) !important; }
+  .detroit-theme .bg-white\/5 { background-color: rgba(234, 179, 8, 0.04) !important; }
+  .detroit-theme .bg-black\/20 { background-color: rgba(234, 179, 8, 0.02) !important; }
+  .detroit-theme .bg-black\/30 { background-color: rgba(234, 179, 8, 0.04) !important; }
+  .detroit-theme .bg-black\/40 { background-color: rgba(234, 179, 8, 0.03) !important; }
+  .detroit-theme .bg-black\/45 { background-color: rgba(234, 179, 8, 0.04) !important; }
+  .detroit-theme .bg-\[\#0b0c13\] { background-color: var(--panel-bg) !important; }
+
+  /* Red & sky details turn to Detroit warning yellow */
+  .detroit-theme .text-red-400,
+  .detroit-theme .text-red-500,
+  .detroit-theme .text-red-650,
+  .detroit-theme .text-red-600,
+  .detroit-theme .text-sky-500,
+  .detroit-theme .text-sky-400,
+  .detroit-theme .text-sky-600,
+  .detroit-theme .group-hover\:text-red-400:hover,
+  .detroit-theme .group-hover\:text-sky-500:hover,
+  .detroit-theme .group-focus-within\:text-red-400:focus-within {
+    color: #eab308 !important;
+  }
+
+  .detroit-theme .bg-red-500,
+  .detroit-theme .bg-red-600,
+  .detroit-theme .bg-sky-500,
+  .detroit-theme .bg-sky-600,
+  .detroit-theme .bg-red-500\/10,
+  .detroit-theme .bg-red-500\/20,
+  .detroit-theme .bg-red-500\/5,
+  .detroit-theme .bg-sky-500\/10,
+  .detroit-theme .bg-sky-505\/10,
+  .detroit-theme .bg-sky-500\/20,
+  .detroit-theme .bg-sky-500\/5,
+  .detroit-theme .bg-gradient-to-br.from-red-600.to-rose-600 {
+    background-color: #eab308 !important;
+    background-image: none !important;
+    color: #000000 !important;
+  }
+
+  .detroit-theme .border-red-500,
+  .detroit-theme .border-red-500\/10,
+  .detroit-theme .border-red-500\/20,
+  .detroit-theme .border-red-500\/30,
+  .detroit-theme .border-red-500\/40,
+  .detroit-theme .border-red-500\/45,
+  .detroit-theme .border-red-500\/50,
+  .detroit-theme .border-sky-500,
+  .detroit-theme .border-sky-400,
+  .detroit-theme .border-sky-500\/10,
+  .detroit-theme .border-sky-500\/20,
+  .detroit-theme .border-sky-500\/30,
+  .detroit-theme .border-sky-500\/40,
+  .detroit-theme .border-sky-500\/50 {
+    border-color: rgba(234, 179, 8, 0.25) !important;
+  }
+
+  .detroit-theme .accent-red-500,
+  .detroit-theme .accent-sky-500 {
+    accent-color: #eab308 !important;
+  }
+
+  /* keep-red helper class to ignore overrides */
+  .keep-red {
+    background-color: rgba(239, 68, 68, 1) !important;
+    border-color: rgba(248, 113, 113, 0.5) !important;
+  }
+  .keep-red .rounded-full {
+    background-color: #000000 !important;
+  }
+
+  .detroit-theme .neon-glow,
+  .detroit-theme .hover\:neon-glow:hover {
+    box-shadow: 0 0 15px rgba(234, 179, 8, 0.35) !important;
+  }
+
+  .detroit-theme .custom-scrollbar {
+    scrollbar-color: rgba(234, 179, 8, 0.2) #050510;
+  }
+  .detroit-theme .custom-scrollbar::-webkit-scrollbar-track {
+    background: #050510;
+  }
+  .detroit-theme .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(234, 179, 8, 0.2);
+  }
+
+  /* Sakura Theme (Romantic Neo-Pink Cybernetic Overlay) */
+  .sakura-theme {
+    --app-bg: #12080c;
+    --sidebar-bg: #1a0c12;
+    --panel-bg: #241119;
+    --input-bg: #15090e;
+    --text-primary: #ffffff;
+    --text-secondary: #fce7f3;
+  }
+
+  .sakura-theme body {
+    background-image: 
+      radial-gradient(at 0% 0%, rgba(236, 72, 153, 0.04) 0px, transparent 50%),
+      radial-gradient(at 100% 100%, rgba(244, 63, 94, 0.08) 0px, transparent 50%) !important;
+    background-color: var(--app-bg) !important;
+    color: var(--text-secondary) !important;
+  }
+
+  /* Global Sakura theme overrides */
+  .sakura-theme .bg-\[\#020205\] { background-color: var(--app-bg) !important; }
+  .sakura-theme .bg-\[\#030308\] { background-color: var(--app-bg) !important; }
+  .sakura-theme .bg-\[\#080812\] { background-color: var(--sidebar-bg) !important; border-color: rgba(236, 72, 153, 0.12) !important; }
+  .sakura-theme .bg-\[\#050510\] { background-color: var(--input-bg) !important; }
+  .sakura-theme .glass-panel { background-color: var(--panel-bg) !important; border-color: rgba(236, 72, 153, 0.1) !important; }
+  .sakura-theme .text-white { color: var(--text-primary) !important; }
+  .sakura-theme .text-\[\#e0e0f0\] { color: var(--text-secondary) !important; }
+  .sakura-theme .text-slate-350,
+  .sakura-theme .text-slate-300 { color: #fbcfe8 !important; }
+  .sakura-theme .text-slate-400 { color: #d9a5b3 !important; }
+  .sakura-theme .text-slate-500 { color: #b27b8a !important; }
+  .sakura-theme .border-white\/5 { border-color: rgba(236, 72, 153, 0.06) !important; }
+  .sakura-theme .border-white\/10 { border-color: rgba(236, 72, 153, 0.12) !important; }
+  .sakura-theme .border-white\/20 { border-color: rgba(236, 72, 153, 0.18) !important; }
+  .sakura-theme .bg-white\/5 { background-color: rgba(236, 72, 153, 0.04) !important; }
+  .sakura-theme .bg-black\/20 { background-color: rgba(236, 72, 153, 0.02) !important; }
+  .sakura-theme .bg-black\/30 { background-color: rgba(236, 72, 153, 0.04) !important; }
+  .sakura-theme .bg-black\/40 { background-color: rgba(236, 72, 153, 0.03) !important; }
+  .sakura-theme .bg-black\/45 { background-color: rgba(236, 72, 153, 0.04) !important; }
+  .sakura-theme .bg-\[\#0b0c13\] { background-color: var(--panel-bg) !important; }
+
+  /* Red & sky details turn to Sakura warning pink */
+  .sakura-theme .text-red-400,
+  .sakura-theme .text-red-500,
+  .sakura-theme .text-red-650,
+  .sakura-theme .text-red-600,
+  .sakura-theme .text-sky-500,
+  .sakura-theme .text-sky-400,
+  .sakura-theme .text-sky-600,
+  .sakura-theme .group-hover\:text-red-400:hover,
+  .sakura-theme .group-hover\:text-sky-500:hover,
+  .sakura-theme .group-focus-within\:text-red-400:focus-within {
+    color: #ec4899 !important;
+  }
+
+  .sakura-theme .bg-red-500,
+  .sakura-theme .bg-red-650,
+  .sakura-theme .bg-red-600,
+  .sakura-theme .bg-sky-500,
+  .sakura-theme .bg-sky-600,
+  .sakura-theme .bg-red-500\/10,
+  .sakura-theme .bg-red-500\/20,
+  .sakura-theme .bg-red-500\/5,
+  .sakura-theme .bg-sky-500\/10,
+  .sakura-theme .bg-sky-505\/10,
+  .sakura-theme .bg-sky-500\/20,
+  .sakura-theme .bg-sky-500\/5,
+  .sakura-theme .bg-gradient-to-br.from-red-600.to-rose-600 {
+    background-color: #ec4899 !important;
+    background-image: none !important;
+    color: #ffffff !important;
+  }
+
+  .sakura-theme .border-red-500,
+  .sakura-theme .border-red-500\/10,
+  .sakura-theme .border-red-500\/20,
+  .sakura-theme .border-red-500\/30,
+  .sakura-theme .border-red-500\/40,
+  .sakura-theme .border-red-500\/45,
+  .sakura-theme .border-red-500\/50,
+  .sakura-theme .border-sky-500,
+  .sakura-theme .border-sky-400,
+  .sakura-theme .border-sky-500\/10,
+  .sakura-theme .border-sky-500\/20,
+  .sakura-theme .border-sky-500\/30,
+  .sakura-theme .border-sky-500\/40,
+  .sakura-theme .border-sky-500\/50 {
+    border-color: rgba(236, 72, 153, 0.25) !important;
+  }
+
+  .sakura-theme .accent-red-500,
+  .sakura-theme .accent-sky-500 {
+    accent-color: #ec4899 !important;
+  }
+
+  .sakura-theme .neon-glow,
+  .sakura-theme .hover\:neon-glow:hover {
+    box-shadow: 0 0 15px rgba(236, 72, 153, 0.35) !important;
+  }
+
+  .sakura-theme .custom-scrollbar {
+    scrollbar-color: rgba(236, 72, 153, 0.2) #15090e;
+  }
+  .sakura-theme .custom-scrollbar::-webkit-scrollbar-track {
+    background: #15090e;
+  }
+  .sakura-theme .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(236, 72, 153, 0.2);
+  }
 }
 
 @layer utilities {
@@ -93,5 +389,15 @@
   }
   .custom-scrollbar::-webkit-scrollbar-thumb:hover {
     background: rgba(239, 68, 68, 0.4);
+  }
+  
+  @keyframes marquee {
+    0% { transform: translateX(0%); }
+    100% { transform: translateX(-50%); }
+  }
+  .animate-marquee {
+    display: flex;
+    width: max-content;
+    animation: marquee 25s linear infinite;
   }
 }

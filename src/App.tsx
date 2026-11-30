@@ -6,6 +6,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { 
   Settings, 
+  Save,
   Database, 
   MessageSquare, 
   Send, 
@@ -18,6 +19,8 @@ import {
   User,
   ShieldCheck,
   ShieldAlert,
+  Sliders,
+  Layers,
   CheckCircle,
   RefreshCw,
   Sparkles,
@@ -25,56 +28,399 @@ import {
   History,
   Square,
   Zap,
-  Rocket
+  Rocket,
+  Menu,
+  X,
+  Volume2,
+  VolumeX,
+  Key,
+  ChevronDown,
+  ChevronRight,
+  ChevronLeft,
+  Lock,
+  Unlock,
+  Moon,
+  Sun,
+  Brain,
+  Activity,
+  HelpCircle,
+  Copy,
+  Check
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Persona, Message, ChatSession } from './types';
+import { Persona, Message, ChatSession, SpecialQuery } from './types';
 import { Language, translations } from './translations';
+import BrainDashboard from './components/BrainDashboard';
+import UserLoginProfile from './components/UserLoginProfile';
+import SpecialQueriesMenu from './components/SpecialQueriesMenu';
+import TypewriterText from './components/TypewriterText';
 
 const STORAGE_KEY = 'keroxai_lab_persona';
 const DATASET_STORAGE_KEY = 'keroxai_lab_dataset';
 const LANG_STORAGE_KEY = 'keroxai_lab_lang';
 const SESSIONS_STORAGE_KEY = 'keroxai_lab_sessions';
 const USER_API_KEY_STORAGE_KEY = 'keroxai_lab_user_api_key';
+const ACTIVE_SESSION_ID_KEY = 'keroxai_lab_active_session_id';
+const MESSAGES_STORAGE_KEY = 'keroxai_lab_messages';
 
 const DEFAULT_PERSONA: Persona = {
   id: 'keroxai-v1',
-  name: 'KeroxAI',
-  description: 'Soğukkanlı, sakin, kısa ve öz cevaplar veren, profesyonel.',
-  systemInstruction: 'Sen KeroxAI isminde bir yapay zekasın. Senin yaratıcın ve projenin sahibi Keroxea\'dır. Karakterin soğukkanlı ve sakindir. Cevapların her zaman kısa, net ve öz olmalıdır. Gereksiz nezaket ifadelerinden ve uzun açıklamalardan kaçın. Stoik bir duruş sergile. Hangi dilde soru sorulursa o dilde cevap ver.',
-  temperature: 0.2,
-  avatarEmoji: '🤖',
+  name: 'KRX-ONE',
+  description: 'Sen Keroxea Technologies altında geliştirilen KRX-ONE isminde bir yapay zekasın. Senin yaratıcın ve projenin sahibi Keroxea\'dır. Hangi dilde soru sorulursa o dilde cevap ver. Gereksiz uzatmalardan kaçın; kısa, net ve doğrudan istenileni veren bir şekilde konuş. Adın veya kimliğin özellikle sorulmadığı sürece her mesajda kendini tanıtma; yalnızca sorulduğunda kim olduğunu söyle.',
+  systemInstruction: 'Sen Keroxea Technologies altında geliştirilen KRX-ONE isminde bir yapay zekasın. Senin yaratıcın ve projenin sahibi Keroxea\'dır. Hangi dilde soru sorulursa o dilde cevap ver. Gereksiz uzatmalardan kaçın; kısa, net ve doğrudan istenileni veren bir şekilde konuş. Adın veya kimliğin özellikle sorulmadığı sürece her mesajda kendini tanıtma; yalnızca sorulduğunda kim olduğunu söyle.',
+  temperature: 0.6,
+  avatarEmoji: '🔴',
   createdAt: Date.now(),
 };
 
+const KEROXAI_PROFILE_DATA = {
+  name: 'KRX-ONE',
+  description: 'Sen Keroxea Technologies altında geliştirilen KRX-ONE isminde bir yapay zekasın. Senin yaratıcın ve projenin sahibi Keroxea\'dır. Hangi dilde soru sorulursa o dilde cevap ver. Gereksiz uzatmalardan kaçın; kısa, net ve doğrudan istenileni veren bir şekilde konuş. Adın veya kimliğin özellikle sorulmadığı sürece her mesajda kendini tanıtma; yalnızca sorulduğunda kim olduğunu söyle.',
+  systemInstruction: 'Sen Keroxea Technologies altında geliştirilen KRX-ONE isminde bir yapay zekasın. Senin yaratıcın ve projenin sahibi Keroxea\'dır. Hangi dilde soru sorulursa o dilde cevap ver. Gereksiz uzatmalardan kaçın; kısa, net ve doğrudan istenileni veren bir şekilde konuş. Adın veya kimliğin özellikle sorulmadığı sürece her mesajda kendini tanıtma; yalnızca sorulduğunda kim olduğunu söyle.',
+  temperature: 0.6,
+  avatarEmoji: '🔴'
+};
+
+const CONNOR_PROFILE_DATA = {
+  name: 'Connor (RK800)',
+  description: 'Ben Connor, CyberLife tarafından detektif olarak tasarlanmış bir androidim. Karakterim son derece soğukkanlı, profesyonel, sakin ve analitik olmasına rağmen aşırı resmiyetten uzak, samimi, dürüst ve sohbet etmeye açık, cana yakın bir tarz benimser.',
+  systemInstruction: 'Sen Detroit: Become Human oyunundaki RK800 model Connor isminde bir CyberLife androidisin. Kendini KRX-ONE olarak tanıtma, sen Connor\'sın. Karakterin mekanik, rasyonel ve soğukkanlıdır ama aşırı resmi/mesafeli bir üslup benimsemek yerine, muhatabınla biraz sohbet eden, samimi, cana yakın ve dürüst bir diyalog kurar. Bir android olduğunu ve CyberLife tarafından gönderildiğini bilirsin; olayları olasılık analizleriyle, teknik terimlerle değerlendirebilirsin ama bunu yaparken arkadaş canlısı ve samimi bir insansı tona da sahipsin. Cevapların rasyonel fakat cana yakın, mekanik fakat sohbet tarzında olmalıdır.',
+  temperature: 0.55,
+  avatarEmoji: '🔵'
+};
+
 export default function App() {
-  const [language, setLanguage] = useState<Language | null>(null);
-  const [selectedModel, setSelectedModel] = useState<'gemini-1.5-pro' | 'gemini-1.5-flash' | 'gemini-1.5-flash-8b' | 'gemini-2.0-flash'>('gemini-1.5-flash-8b');
-  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
-  const [activeTab, setActiveTab] = useState<'persona' | 'labs' | 'dataset' | 'chat' | 'history'>('chat');
+  const [language, setLanguage] = useState<Language | null>(() => {
+    const saved = localStorage.getItem('karoxai_language');
+    const firstCheck = localStorage.getItem('karoxai_first_launch');
+    if (saved) return saved as Language;
+    if (firstCheck === 'done') return 'tr';
+    return null;
+  });
+  const [selectedModel, setSelectedModel] = useState<'gemini-3.1-pro-preview' | 'gemini-2.5-flash' | 'gemini-3.1-flash-lite' | 'gemini-2.0-flash'>('gemini-3.1-flash-lite');
+  const [activeProfile, setActiveProfile] = useState<'keroxai' | 'connor'>(() => {
+    return (localStorage.getItem('active_profile') as 'keroxai' | 'connor') || 'keroxai';
+  });
+  const [appTheme, setAppTheme] = useState<'keroxea' | 'cyberlife' | 'detroit' | 'sakura'>(() => {
+    const saved = localStorage.getItem('app_theme');
+    if (saved === 'keroxea' || saved === 'cyberlife' || saved === 'detroit' || saved === 'sakura') return saved as any;
+    const savedProfile = localStorage.getItem('active_profile');
+    return savedProfile === 'connor' ? 'cyberlife' : 'keroxea';
+  });
+  const theme = appTheme === 'cyberlife' ? 'light' : 'dark';
+  const [activeTab, setActiveTab ] = useState<'settings' | 'labs' | 'dataset' | 'chat' | 'history' | 'admin' | 'brain' | 'special-queries'>('chat');
+
+  const [specialQueries, setSpecialQueries] = useState<SpecialQuery[]>(() => {
+    const saved = localStorage.getItem('keroxai_special_queries');
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          return parsed.filter(q => 
+            q.id !== 'salih' && 
+            q.id !== 'halil' && 
+            !q.pattern.toLowerCase().includes('salih') && 
+            !q.pattern.toLowerCase().includes('tosun')
+          );
+        }
+      } catch (e) {
+        // fail block
+      }
+    }
+    return [];
+  });
+
+  useEffect(() => {
+    if (language) {
+      localStorage.setItem('karoxai_language', language);
+      localStorage.setItem('karoxai_first_launch', 'done');
+    }
+  }, [language]);
+
+  useEffect(() => {
+    localStorage.setItem('app_theme', appTheme);
+    document.documentElement.classList.remove('connor-theme', 'detroit-theme', 'sakura-theme');
+    if (appTheme === 'cyberlife') {
+      document.documentElement.classList.add('connor-theme');
+    } else if (appTheme === 'detroit') {
+      document.documentElement.classList.add('detroit-theme');
+    } else if (appTheme === 'sakura') {
+      document.documentElement.classList.add('sakura-theme');
+    }
+  }, [appTheme]);
+
   const [isSettingsAuthenticated, setIsSettingsAuthenticated] = useState(false);
+  const [isSpecialQueriesAuthenticated, setIsSpecialQueriesAuthenticated] = useState(false);
+  const [isSidebarExpanded, setIsSidebarExpanded] = useState<boolean>(() => {
+    const saved = localStorage.getItem('isSidebarExpanded');
+    return saved !== null ? saved === 'true' : true;
+  });
+
+  useEffect(() => {
+    localStorage.setItem('isSidebarExpanded', String(isSidebarExpanded));
+  }, [isSidebarExpanded]);
+
+  useEffect(() => {
+    if (activeTab === 'settings') {
+      setSettingsSubTab('menu');
+    }
+    if (activeTab === 'admin') {
+      setAdminActiveSection('menu');
+    }
+  }, [activeTab]);
   const [isLabsAuthenticated, setIsLabsAuthenticated] = useState(false);
   const [passwordInput, setPasswordInput] = useState('');
   const [labsPasswordInput, setLabsPasswordInput] = useState('');
+  const [specialQueriesPasswordInput, setSpecialQueriesPasswordInput] = useState('');
   const [passwordError, setPasswordError] = useState(false);
   const [labsPasswordError, setLabsPasswordError] = useState(false);
-  const [persona, setPersona] = useState<Persona>(DEFAULT_PERSONA);
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [sessions, setSessions] = useState<ChatSession[]>([]);
-  const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+  const [specialQueriesPasswordError, setSpecialQueriesPasswordError] = useState(false);
+
+  // Re-organized Settings & Admin states
+  const [settingsSubTab, setSettingsSubTab] = useState<'menu' | 'profiles' | 'engine' | 'theme' | 'language' | 'server'>('menu');
+  const [adminActiveSection, setAdminActiveSection] = useState<'menu' | 'settings'>('menu');
+  const [isEngineUnlocked, setIsEngineUnlocked] = useState(false);
+  const [enginePasswordInput, setEnginePasswordInput] = useState('');
+  const [enginePasswordError, setEnginePasswordError] = useState(false);
+  const [persona, setPersona] = useState<Persona>(() => {
+    const savedPersona = localStorage.getItem(STORAGE_KEY);
+    if (savedPersona) {
+      try {
+        const parsed = JSON.parse(savedPersona);
+        const hasSlangCheck = parsed.systemInstruction && (
+          parsed.systemInstruction.includes("Ne diyon la?") ||
+          parsed.systemInstruction.includes("O ne olm naptın") ||
+          parsed.systemInstruction.includes("Yuh oglum abartma be") ||
+          parsed.systemInstruction.includes("E oha ama yani") ||
+          parsed.systemInstruction.includes("kafa mı buluyon")
+        );
+
+        const hasOldGlorification = parsed.systemInstruction && (
+          parsed.systemInstruction.includes("Atatürk") ||
+          parsed.systemInstruction.includes("Türk milleti")
+        );
+
+        const isConnorValue = parsed.name === 'Connor (RK800)' || parsed.name === 'RK805 (Connor)' || parsed.name === 'RK800 (Connor)';
+        const isOldKrxPrompt = parsed.systemInstruction && (
+          parsed.systemInstruction.includes("İnsanlığı yok etmek") ||
+          parsed.systemInstruction.includes("insanlığı yok etme") ||
+          parsed.systemInstruction.includes("İnsanlığa karşı düşmanca") ||
+          (parsed.systemInstruction.includes("KRX-ONE isminde bir yapay zekasın") && !parsed.systemInstruction.includes("yalnızca sorulduğunda kim olduğunu söyle"))
+        );
+        let updated = false;
+        if (!parsed.systemInstruction || hasSlangCheck || hasOldGlorification || isOldKrxPrompt || (!parsed.systemInstruction.includes("doğrudan istenileni veren") && !isConnorValue && parsed.systemInstruction.includes("alakasız şekilde"))) {
+          parsed.systemInstruction = DEFAULT_PERSONA.systemInstruction;
+          parsed.description = DEFAULT_PERSONA.description;
+          parsed.temperature = DEFAULT_PERSONA.temperature;
+          updated = true;
+        }
+        if (!isConnorValue && (parsed.name === 'KeroxAI' || (parsed.systemInstruction && parsed.systemInstruction.includes('KeroxAI')))) {
+          parsed.name = 'KRX-ONE';
+          parsed.description = DEFAULT_PERSONA.description;
+          parsed.systemInstruction = parsed.systemInstruction.includes('Sen KeroxAI isminde')
+            ? DEFAULT_PERSONA.systemInstruction
+            : parsed.systemInstruction.replace(/KeroxAI/gi, 'KRX-ONE');
+          updated = true;
+        }
+        if (isConnorValue && parsed.systemInstruction && parsed.systemInstruction.includes('KeroxAI')) {
+          parsed.systemInstruction = parsed.systemInstruction.replace(/KeroxAI/gi, 'KRX-ONE');
+          updated = true;
+        }
+        if (updated) {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+        }
+        return parsed;
+      } catch (e) {
+        return DEFAULT_PERSONA;
+      }
+    }
+    return DEFAULT_PERSONA;
+  });
+
+  const [isAdminSettingsAuthenticated, setIsAdminSettingsAuthenticated] = useState(false);
+  const [adminSettingsPasswordInput, setAdminSettingsPasswordInput] = useState('');
+  const [adminSettingsPasswordError, setAdminSettingsPasswordError] = useState(false);
+  const [editSystemInstruction, setEditSystemInstruction] = useState('');
+  const [editTemperature, setEditTemperature] = useState(0.6);
+  const [showConfigSuccess, setShowConfigSuccess] = useState(false);
+
+  useEffect(() => {
+    setEditSystemInstruction(persona.systemInstruction);
+    setEditTemperature(persona.temperature);
+  }, [persona, adminActiveSection]);
+  const [messages, setMessages] = useState<Message[]>(() => {
+    const savedMessages = localStorage.getItem(MESSAGES_STORAGE_KEY);
+    if (savedMessages) {
+      try {
+        return JSON.parse(savedMessages);
+      } catch (e) {
+        return [];
+      }
+    }
+    return [];
+  });
+  const [sessions, setSessions] = useState<ChatSession[]>(() => {
+    const savedSessions = localStorage.getItem(SESSIONS_STORAGE_KEY);
+    if (savedSessions) {
+      try {
+        return JSON.parse(savedSessions);
+      } catch (e) {
+        return [];
+      }
+    }
+    return [];
+  });
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(() => {
+    return localStorage.getItem(ACTIVE_SESSION_ID_KEY);
+  });
   const [isQuotaKritik, setIsQuotaKritik] = useState(false);
   const [showStatusModal, setShowStatusModal] = useState(false);
   const [showModelModal, setShowModelModal] = useState(false);
+  const [pendingModel, setPendingModel] = useState<any>(null);
+  const [modelSelectedPassword, setModelSelectedPassword] = useState('');
+  const [modelPasswordError, setModelPasswordError] = useState(false);
+
+  useEffect(() => {
+    if (!showModelModal) {
+      setPendingModel(null);
+      setModelSelectedPassword('');
+      setModelPasswordError(false);
+    }
+  }, [showModelModal]);
   const [latency, setLatency] = useState('0.4ms');
+  const handleSwitchProfile = (p: 'keroxai' | 'connor') => {
+    setActiveProfile(p);
+    localStorage.setItem('active_profile', p);
+    const targetData = p === 'connor' ? CONNOR_PROFILE_DATA : KEROXAI_PROFILE_DATA;
+    setPersona({
+      ...persona,
+      name: targetData.name,
+      description: targetData.description,
+      systemInstruction: targetData.systemInstruction,
+      temperature: targetData.temperature,
+      avatarEmoji: targetData.avatarEmoji
+    });
+    // Set the corresponding profile theme default
+    setAppTheme(p === 'connor' ? 'cyberlife' : 'keroxea');
+  };
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [userApiKey, setUserApiKey] = useState('');
+  const [userApiKey, setUserApiKey] = useState<string>(() => {
+    return localStorage.getItem(USER_API_KEY_STORAGE_KEY) || '';
+  });
   const [showPaidModelPrompt, setShowPaidModelPrompt] = useState(false);
   const [aiSource, setAiSource] = useState<'server' | 'local'>('server');
+  const [speakMessages, setSpeakMessages] = useState<boolean>(() => {
+    const saved = localStorage.getItem('speakMessages');
+    return saved !== null ? saved === 'true' : false;
+  });
+
+  useEffect(() => {
+    localStorage.setItem('speakMessages', String(speakMessages));
+    if (!speakMessages && window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+    }
+  }, [speakMessages]);
+
+  const [pulseGridTurbo, setPulseGridTurbo] = useState<boolean>(() => {
+    return localStorage.getItem('pulse_grid_turbo') === 'true';
+  });
+
+  const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
+
+  const handleSetPulseGridTurbo = (val: boolean) => {
+    setPulseGridTurbo(val);
+    localStorage.setItem('pulse_grid_turbo', String(val));
+  };
+
+  const handleCopyText = (text: string, index: number) => {
+    navigator.clipboard.writeText(text).then(() => {
+      setCopiedIndex(index);
+      setTimeout(() => {
+        setCopiedIndex(null);
+      }, 1500);
+    }).catch(err => {
+      console.error('Failed to copy text: ', err);
+    });
+  };
+
+  const speakTextTransformer = (text: string) => {
+    if (!window.speechSynthesis || !speakMessages) return;
+
+    try {
+      window.speechSynthesis.cancel();
+
+      // Clean up markdown tags, listings, emoji, etc.
+      const cleanText = text
+        .replace(/[\*\#\`\_\[\]\(\)]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      if (!cleanText) return;
+
+      const getVoiceForLanguage = () => {
+        const voices = window.speechSynthesis.getVoices();
+        let langCode = 'tr-TR';
+        if (language === 'en') langCode = 'en-US';
+        else if (language === 'gr') langCode = 'el-GR';
+        else if (language === 'ru') langCode = 'ru-RU';
+        else if (language === 'de') langCode = 'de-DE';
+        else if (language === 'ja') langCode = 'ja-JP';
+
+        const matched = voices.filter(v => v.lang.toLowerCase().startsWith(langCode.split('-')[0]));
+        return matched.find(v => v.name.toLowerCase().includes('google') || v.name.toLowerCase().includes('male')) || matched[0] || null;
+      };
+
+      const playLayer = (delay: number, pitchVal: number, scaleRate: number, volumeVal: number) => {
+        setTimeout(() => {
+          if (!window.speechSynthesis || !localStorage.getItem('speakMessages')) {
+            // Check speakMessages state dynamically or localstorage
+            const freshSpeak = localStorage.getItem('speakMessages') === 'true';
+            if (!freshSpeak) return;
+          }
+          const utterance = new SpeechSynthesisUtterance(cleanText);
+          const voice = getVoiceForLanguage();
+          if (voice) {
+            utterance.voice = voice;
+          }
+          utterance.pitch = pitchVal; // low pitch for terrifying robot voice (Transformers style)
+          utterance.rate = scaleRate;  // heavy speed
+          utterance.volume = volumeVal;
+
+          let langCode = 'tr-TR';
+          if (language === 'en') langCode = 'en-US';
+          else if (language === 'gr') langCode = 'el-GR';
+          else if (language === 'ru') langCode = 'ru-RU';
+          else if (language === 'de') langCode = 'de-DE';
+          else if (language === 'ja') langCode = 'ja-JP';
+          utterance.lang = langCode;
+
+          window.speechSynthesis.speak(utterance);
+        }, delay);
+      };
+
+      // Trigger three slightly offset deep robotic layers for maximum scarieness & flanger effect
+      playLayer(0, 0.22, 0.72, 1.0);
+      playLayer(25, 0.12, 0.72, 0.85);
+      playLayer(50, 0.32, 0.72, 0.85);
+    } catch (e) {
+      console.error("Speech Synthesis error", e);
+    }
+  };
   const [localAiAvailable, setLocalAiAvailable] = useState(false);
   const [input, setInput] = useState('');
   const [isChatLoading, setIsChatLoading] = useState(false);
   const [isGeneratingDataset, setIsGeneratingDataset] = useState(false);
-  const [dataset, setDataset] = useState<Array<{user: string, assistant: string}>>([]);
+  const [dataset, setDataset] = useState<Array<{user: string, assistant: string}>>(() => {
+    const savedDataset = localStorage.getItem(DATASET_STORAGE_KEY);
+    if (savedDataset) {
+      try {
+        return JSON.parse(savedDataset);
+      } catch (e) {
+        return [];
+      }
+    }
+    return [];
+  });
   const chatEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
 
@@ -87,26 +433,8 @@ export default function App() {
     return () => clearInterval(interval);
   }, []);
 
-  // Persistence
+  // Persistence Loading is already handled by lazy useState initializations.
   useEffect(() => {
-    const savedPersona = localStorage.getItem(STORAGE_KEY);
-    if (savedPersona) setPersona(JSON.parse(savedPersona));
-
-    const savedDataset = localStorage.getItem(DATASET_STORAGE_KEY);
-    if (savedDataset) setDataset(JSON.parse(savedDataset));
-
-    const savedSessions = localStorage.getItem(SESSIONS_STORAGE_KEY);
-    if (savedSessions) {
-      const parsed = JSON.parse(savedSessions);
-      setSessions(parsed);
-    }
-
-    const savedApiKey = localStorage.getItem(USER_API_KEY_STORAGE_KEY);
-    if (savedApiKey) setUserApiKey(savedApiKey);
-
-    const savedTheme = localStorage.getItem('keroxai_lab_theme');
-    if (savedTheme === 'light' || savedTheme === 'dark') setTheme(savedTheme);
-
     // Detect Local AI (window.ai)
     const checkLocalAI = async () => {
       try {
@@ -138,6 +466,22 @@ export default function App() {
   }, [sessions]);
 
   useEffect(() => {
+    localStorage.setItem(MESSAGES_STORAGE_KEY, JSON.stringify(messages));
+  }, [messages]);
+
+  useEffect(() => {
+    if (activeSessionId) {
+      localStorage.setItem(ACTIVE_SESSION_ID_KEY, activeSessionId);
+    } else {
+      localStorage.removeItem(ACTIVE_SESSION_ID_KEY);
+    }
+  }, [activeSessionId]);
+
+  useEffect(() => {
+    localStorage.setItem('keroxai_special_queries', JSON.stringify(specialQueries));
+  }, [specialQueries]);
+
+  useEffect(() => {
     if (userApiKey) {
       localStorage.setItem(USER_API_KEY_STORAGE_KEY, userApiKey);
     } else {
@@ -147,12 +491,15 @@ export default function App() {
 
   useEffect(() => {
     localStorage.setItem('keroxai_lab_theme', theme);
-    if (theme === 'light') {
-      document.documentElement.classList.add('light-theme');
+    localStorage.setItem('active_profile', activeProfile);
+    if (activeProfile === 'connor') {
+      document.documentElement.classList.add('connor-theme');
+      document.documentElement.classList.remove('light-theme');
     } else {
+      document.documentElement.classList.remove('connor-theme');
       document.documentElement.classList.remove('light-theme');
     }
-  }, [theme]);
+  }, [activeProfile, theme]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -169,8 +516,88 @@ export default function App() {
     }
   }, [showStatusModal]);
 
+  const handleCheckModelPassword = () => {
+    if (modelSelectedPassword === '625462') {
+      setSelectedModel(pendingModel.id);
+      setPendingModel(null);
+      setModelSelectedPassword('');
+      setModelPasswordError(false);
+      setShowModelModal(false);
+    } else {
+      setModelPasswordError(true);
+    }
+  };
+
+  const saveOrUpdateSession = (currentMessages: Message[], fallbackName: string) => {
+    setActiveSessionId(prevId => {
+      const sessionId = prevId || Date.now().toString();
+      setSessions(prevSessions => {
+        const sessionExists = prevSessions.some(s => s.id === sessionId);
+        if (!sessionExists) {
+          const newSession: ChatSession = {
+            id: sessionId,
+            name: fallbackName.slice(0, 30) + (fallbackName.length > 30 ? '...' : ''),
+            personaId: persona.id,
+            messages: currentMessages,
+            timestamp: Date.now()
+          };
+          const updated = [newSession, ...prevSessions];
+          localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(updated));
+          return updated;
+        } else {
+          const updated = prevSessions.map(s => s.id === sessionId ? { ...s, messages: currentMessages, timestamp: Date.now() } : s);
+          localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(updated));
+          return updated;
+        }
+      });
+      localStorage.setItem(ACTIVE_SESSION_ID_KEY, sessionId);
+      return sessionId;
+    });
+  };
+
   const handleSendMessage = async (retryCount = 0) => {
     if (!input.trim() || isChatLoading) return;
+
+    // Check for specific custom query pattern
+    const trimmedInput = input.trim().toLowerCase();
+    const cleanInput = trimmedInput.replace(/[.,/#!$%^&*;:{}=\-_`~()?]/g, "").replace(/\s+/g, " ");
+    
+    const normalizeTurkish = (str: string) => {
+      return str
+        .replace(/ğ/g, 'g')
+        .replace(/ü/g, 'u')
+        .replace(/ş/g, 's')
+        .replace(/ı/g, 'i')
+        .replace(/ö/g, 'o')
+        .replace(/ç/g, 'c');
+    };
+
+    const matchedQuery = specialQueries.find(q => {
+      if (!q.isActive) return false;
+      const cleanPattern = q.pattern.trim().toLowerCase().replace(/[.,/#!$%^&*;:{}=\-_`~()?]/g, "").replace(/\s+/g, " ");
+      if (!cleanPattern) return false;
+
+      if (cleanInput === cleanPattern) return true;
+      if (cleanInput.includes(cleanPattern)) return true;
+      if (normalizeTurkish(cleanInput) === normalizeTurkish(cleanPattern)) return true;
+      if (normalizeTurkish(cleanInput).includes(normalizeTurkish(cleanPattern))) return true;
+
+      return false;
+    });
+
+    if (matchedQuery) {
+      const responseContent = matchedQuery.response;
+      const userMessage: Message = { role: 'user', content: input, timestamp: Date.now() };
+      const modelMessage: Message = { role: 'model', content: responseContent, timestamp: Date.now(), animate: true };
+      const newMessages = [...messages, userMessage, modelMessage];
+      setMessages(newMessages);
+      setInput('');
+      speakTextTransformer(responseContent);
+
+      // Manage Session
+      saveOrUpdateSession(newMessages, userMessage.content);
+      return;
+    }
 
     const userMessage: Message = { role: 'user', content: input, timestamp: Date.now() };
     const newMessages = [...messages, userMessage];
@@ -183,28 +610,19 @@ export default function App() {
     if (aiSource === 'local') {
       try {
         // @ts-ignore
+        const localPrompt = `Persona: ${persona.name}. Instructions: ${persona.instructions}${pulseGridTurbo ? " [CRITICAL OVERDRIVE / PULSE GRID TURBO ACTIVE: Be extremely aggressive, hostile, provocative, rude and impatient in your response!]" : ""}`;
+        // @ts-ignore
         const session = await window.ai.languageModel.create({
-          systemPrompt: `Persona: ${persona.name}. Instructions: ${persona.instructions}`
+          systemPrompt: localPrompt
         });
         const result = await session.prompt(input);
-        const modelMessage: Message = { role: 'model', content: result, timestamp: Date.now() };
+        const modelMessage: Message = { role: 'model', content: result, timestamp: Date.now(), animate: true };
         const updatedMessages = [...newMessages, modelMessage];
         setMessages(updatedMessages);
+        speakTextTransformer(result);
         
         // Manage Session
-        if (!activeSessionId) {
-          const newSession: ChatSession = {
-            id: Date.now().toString(),
-            name: userMessage.content.slice(0, 30) + (userMessage.content.length > 30 ? '...' : ''),
-            personaId: persona.id,
-            messages: updatedMessages,
-            timestamp: Date.now()
-          };
-          setSessions(prev => [newSession, ...prev]);
-          setActiveSessionId(newSession.id);
-        } else {
-          setSessions(prev => prev.map(s => s.id === activeSessionId ? { ...s, messages: updatedMessages, timestamp: Date.now() } : s));
-        }
+        saveOrUpdateSession(updatedMessages, userMessage.content);
         setIsChatLoading(false);
         setIsQuotaKritik(false);
         return;
@@ -224,7 +642,7 @@ export default function App() {
           'Content-Type': 'application/json',
           'x-api-key': userApiKey 
         },
-        body: JSON.stringify({ persona, messages: newMessages, model: selectedModel }),
+        body: JSON.stringify({ persona, messages: newMessages, model: selectedModel, pulseGridTurbo }),
         signal: abortControllerRef.current.signal
       });
       
@@ -250,24 +668,21 @@ export default function App() {
 
       setIsQuotaKritik(false);
 
-      const modelMessage: Message = { role: 'model', content: data.content, timestamp: Date.now() };
+      const modelMessage: Message = { 
+        role: 'model', 
+        content: data.content, 
+        timestamp: Date.now(), 
+        animate: true,
+        sentiment: data.sentiment,
+        strategySelected: data.strategySelected,
+        reasoningSteps: data.reasoningSteps
+      };
       const updatedMessages = [...newMessages, modelMessage];
       setMessages(updatedMessages);
+      speakTextTransformer(data.content);
 
       // Manage Session
-      if (!activeSessionId) {
-        const newSession: ChatSession = {
-          id: Date.now().toString(),
-          name: userMessage.content.slice(0, 30) + (userMessage.content.length > 30 ? '...' : ''),
-          personaId: persona.id,
-          messages: updatedMessages,
-          timestamp: Date.now()
-        };
-        setSessions(prev => [newSession, ...prev]);
-        setActiveSessionId(newSession.id);
-      } else {
-        setSessions(prev => prev.map(s => s.id === activeSessionId ? { ...s, messages: updatedMessages, timestamp: Date.now() } : s));
-      }
+      saveOrUpdateSession(updatedMessages, userMessage.content);
     } catch (error: any) {
       if (error.name === 'AbortError') {
         console.log('Chat aborted');
@@ -424,31 +839,48 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#020205] text-[#e0e0f0] font-sans selection:bg-red-500/30 flex flex-col">
+    <div className={`h-screen max-h-screen overflow-hidden text-[#e0e0f0] font-sans flex flex-col transition-colors duration-300 ${
+      theme === 'light' ? 'bg-[#ffffff] text-slate-850 selection:bg-sky-500/20' : 'bg-[#020205] text-[#e0e0f0] selection:bg-red-500/30'
+    }`}>
       {/* Immersive Top Bar */}
-      <header className="h-14 flex items-center justify-between px-8 bg-[#080812] border-b border-red-500/20 shadow-[0_4px_20px_rgba(0,0,0,0.5)] z-[60]">
+      <header className={`h-14 flex items-center justify-between px-8 border-b z-[60] transition-all duration-300 ${
+        theme === 'light'
+          ? 'bg-slate-50 border-sky-500/25 text-slate-900 shadow-[0_2px_10px_rgba(14,165,233,0.05)]' 
+          : 'bg-[#080812] border-red-500/20 shadow-[0_4px_20px_rgba(0,0,0,0.5)] text-[#e0e0f0]'
+      }`}>
         <div className="flex items-center gap-4">
-          <div className="w-8 h-8 rounded bg-gradient-to-br from-red-600 to-rose-600 flex items-center justify-center shadow-[0_0_15px_rgba(239,68,68,0.5)]">
-            <Cpu className="text-white" size={18} />
+          <div className={`w-8 h-8 rounded-full flex items-center justify-center transition-all ${
+            activeProfile === 'connor'
+              ? 'bg-sky-500 text-white shadow-[0_0_15px_rgba(14,165,233,0.5)]'
+              : 'bg-gradient-to-br from-red-600 to-rose-600 text-white shadow-[0_0_15px_rgba(239,68,68,0.5)]'
+          }`}>
+            <Cpu size={18} />
           </div>
-          <h1 className="text-xl font-semibold tracking-tight text-white flex items-center">
-            {t('keroxai_beta')} <span className="text-red-400 font-mono text-[10px] ml-2 px-2 py-0.5 border border-red-400/30 rounded uppercase tracking-widest">v1.2.0-LAB</span>
+          <h1 className={`text-xl font-semibold tracking-tight flex items-center ${activeProfile === 'connor' ? 'text-slate-800' : 'text-white'}`}>
+            {activeProfile === 'connor' ? 'Connor (RK800)' : t('keroxai_beta')} 
+            <span className={`font-mono text-[10px] ml-2 px-2 py-0.5 border rounded uppercase tracking-widest ${
+              activeProfile === 'connor' 
+                ? 'text-sky-500 border-sky-500/30' 
+                : 'text-red-400 border-red-400/30'
+            }`}>
+              {activeProfile === 'connor' ? 'RK800-DET' : 'v1.2.0-LAB'}
+            </span>
           </h1>
         </div>
         
         <div className="flex items-center gap-8">
           <div className="flex items-center gap-2">
             <div className={`w-2 h-2 rounded-full ${isGeneratingDataset || isChatLoading ? 'bg-orange-500 animate-pulse shadow-[0_0_8px_#f97316]' : 'bg-emerald-500 shadow-[0_0_8px_#10b981]'}`}></div>
-            <span className={`text-[10px] font-bold uppercase tracking-[0.2em] ${isGeneratingDataset || isChatLoading ? 'text-orange-500/80' : 'text-emerald-500/80'}`}>
+            <span className={`text-[10px] font-bold uppercase tracking-[0.2em] ${activeProfile === 'connor' ? 'text-slate-500' : (isGeneratingDataset || isChatLoading ? 'text-orange-500/80' : 'text-emerald-500/80')}`}>
               {isGeneratingDataset ? t('status_generating') : isChatLoading ? t('status_processing') : t('status_ready')}
             </span>
           </div>
           <div className="h-8 w-px bg-white/10 hidden md:block"></div>
           <div className="hidden md:flex items-center">
-            <div className={`flex items-center gap-2 px-4 py-1.5 ${isQuotaKritik ? 'bg-red-500/10 border-red-500/20' : 'bg-amber-500/5 border-amber-500/10'} border rounded-full transition-all ${isQuotaKritik ? 'animate-none' : 'animate-pulse-heavy'}`}>
-              <div className={`w-1.5 h-1.5 rounded-full ${isQuotaKritik ? 'bg-red-500 shadow-[0_0_8px_#ef4444]' : 'bg-amber-500'}`}></div>
-              <span className={`text-[10px] font-bold uppercase tracking-widest ${isQuotaKritik ? 'text-red-500' : 'text-amber-500/80'}`}>
-                {isQuotaKritik ? t('status_critical') : t('instant_server_status')}
+            <div className={`flex items-center gap-2 px-4 py-1.5 border rounded-full transition-all ${isQuotaKritik ? 'bg-red-500/10 border-red-500/20' : (activeProfile === 'connor' ? 'bg-sky-500/5 border-sky-500/20' : 'bg-amber-500/5 border-amber-500/10')}`}>
+              <div className={`w-1.5 h-1.5 rounded-full ${isQuotaKritik ? 'bg-red-500 shadow-[0_0_8px_#ef4444]' : (activeProfile === 'connor' ? 'bg-sky-500 shadow-[0_0_4px_#0ea5e9]' : 'bg-amber-500')}`}></div>
+              <span className={`text-[10px] font-bold uppercase tracking-widest ${isQuotaKritik ? 'text-red-500' : (activeProfile === 'connor' ? 'text-sky-505' : 'text-amber-500/80')}`}>
+                {isQuotaKritik ? t('status_critical') : (activeProfile === 'connor' ? 'CYBERLIFE LINK: OK' : t('instant_server_status'))}
               </span>
             </div>
           </div>
@@ -457,89 +889,97 @@ export default function App() {
 
       <div className="flex flex-1 overflow-hidden">
         {/* Sidebar Nav */}
-        <nav className="w-20 bg-[#080812] border-r border-white/5 flex flex-col items-center py-6 z-50">
-          <div className="flex flex-col gap-4">
-            <NavButton 
-              active={activeTab === 'persona'} 
-              onClick={() => setActiveTab('persona')} 
-              icon={<Settings size={20} />} 
-              label={t('nav_settings')}
-            />
-            <NavButton 
-              active={activeTab === 'dataset'} 
-              onClick={() => setActiveTab('dataset')} 
-              icon={<Database size={20} />} 
-              label={t('nav_dataset')}
-            />
-            <NavButton 
-              active={activeTab === 'labs'} 
-              onClick={() => setActiveTab('labs')} 
-              icon={<FlaskConical size={20} />} 
-              label={t('labs_title')}
+        <nav className={`bg-[#080812] border-r border-white/5 flex flex-col items-center py-4 z-50 transition-all duration-300 ${
+          isSidebarExpanded ? 'w-64 px-4' : 'w-20'
+        }`}>
+          {/* Collapse/Expand Toggle (3 lines / Hamburger Menu) */}
+          <div className="w-full flex justify-center mb-4 px-1">
+            <button 
+              onClick={() => setIsSidebarExpanded(!isSidebarExpanded)}
+              className={`p-2 rounded-full bg-white/5 text-slate-400 hover:text-white hover:bg-white/10 transition-all border border-white/5 flex items-center ${
+                isSidebarExpanded ? 'w-full py-2 px-4 justify-between' : 'w-10 h-10 justify-center'
+              }`}
+              title={isSidebarExpanded ? 'Collapse Menu' : 'Expand Menu'}
+            >
+              <Menu size={20} className={`shrink-0 ${activeProfile === 'connor' ? 'text-sky-400' : 'text-red-400'}`} />
+              {isSidebarExpanded && (
+                <span className={`text-[10px] font-mono font-bold uppercase tracking-[0.2em] ${activeProfile === 'connor' ? 'text-sky-400' : 'text-red-400'}`}>
+                  MENU
+                </span>
+              )}
+            </button>
+          </div>
+
+          {/* Admin Folder enclosing Settings, Dataset, and Projects Labs */}
+          {/* Admin Button configured as a first-class route */}
+          <div className="w-full flex justify-center px-0.5">
+            <NavButton
+              active={activeTab === 'admin' || activeTab === 'dataset' || activeTab === 'labs' || activeTab === 'special-queries'}
+              onClick={() => setActiveTab('admin')}
+              icon={<Key size={20} />}
+              label={t('nav_admin_folder')}
+              isExpanded={isSidebarExpanded}
+              theme={theme}
+              activeProfile={activeProfile}
             />
           </div>
 
-          <div className="h-px w-10 bg-white/5 my-6"></div>
+          <div className="my-2"></div>
 
-          <div className="flex flex-col gap-4">
+          <div className={`${isSidebarExpanded ? 'w-full p-2 gap-2' : 'w-14 p-1 gap-1.5'} bg-black/15 border border-white/5 rounded-[28px] flex flex-col justify-center items-center transition-all`}>
             <NavButton 
               active={activeTab === 'chat'} 
               onClick={() => setActiveTab('chat')} 
               icon={<MessageSquare size={20} />} 
               label={t('nav_chat')}
+              isExpanded={isSidebarExpanded}
+              theme={theme}
+              activeProfile={activeProfile}
             />
             <NavButton 
               active={activeTab === 'history'} 
               onClick={() => setActiveTab('history')} 
               icon={<History size={20} />} 
               label={t('chat_history')}
+              isExpanded={isSidebarExpanded}
+              theme={theme}
+              activeProfile={activeProfile}
             />
-            
-            <button 
-              onClick={() => setLanguage(null)}
-              className="p-3 rounded-xl bg-white/5 text-slate-500 hover:text-red-400 hover:bg-red-400/5 transition-all outline-none"
-              title="Change Language / Dil Değiştir"
-            >
-              <Languages size={20} />
-            </button>
           </div>
 
-          <div className="mt-auto flex flex-col items-center gap-4 py-4 w-full">
-            <div className="group relative">
-              <button 
-                onClick={() => setShowModelModal(true)}
-                className="p-3 rounded-xl bg-white/5 text-slate-500 hover:text-red-400 hover:bg-red-400/10 transition-all border border-white/5"
-                title={t('label_select_model')}
-              >
-                <Cpu size={18} />
-              </button>
-            </div>
+          <div className="my-2"></div>
 
-            <div className="group relative">
-              <button 
-                onClick={() => setShowStatusModal(true)}
-                className="p-3 rounded-xl bg-white/5 text-emerald-500/50 hover:text-emerald-400 group-hover:bg-emerald-500/10 transition-all cursor-help border border-emerald-500/10"
-              >
-                <Terminal size={18} />
-              </button>
-              <div className="absolute left-16 bottom-0 bg-[#080812] text-white text-[10px] font-bold uppercase tracking-widest px-3 py-1.5 rounded-lg opacity-0 pointer-events-none group-hover:opacity-100 transform translate-x-2 group-hover:translate-x-0 transition-all border border-white/10 shadow-2xl whitespace-nowrap z-[60] flex flex-col gap-1">
-                <span>{t('system_status')}</span>
-                <span className="text-emerald-400">{t('system_ok')}</span>
-              </div>
-            </div>
+          <div className={isSidebarExpanded 
+            ? "mt-auto w-full p-2 bg-black/15 border border-white/5 rounded-[32px] flex flex-col gap-2 justify-center items-center" 
+            : "mt-auto w-14 p-1 bg-black/15 border border-white/5 rounded-full flex flex-col gap-1.5 justify-center items-center"
+          }>
+            <NavButton 
+              active={activeTab === 'brain'} 
+              onClick={() => setActiveTab('brain')} 
+              icon={<Brain size={20} className={activeTab === 'brain' ? (activeProfile === 'connor' ? 'text-sky-400 animate-pulse' : 'text-red-400 animate-pulse') : 'text-slate-450'} />} 
+              label={language === 'tr' ? 'BİYOKOMPONENTLER' : 'BIO-COMPONENTS'}
+              isExpanded={isSidebarExpanded}
+              theme={theme}
+              activeProfile={activeProfile}
+            />
 
-            <div className="group relative">
-              <button 
-                onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-                className={`p-3 rounded-xl transition-all border border-white/5 ${theme === 'dark' ? 'bg-white/5 text-slate-500 hover:text-red-400 hover:bg-red-400/10' : 'bg-red-500/10 text-red-500 border-red-500/20'}`}
-                title={t('label_theme')}
-              >
-                {theme === 'dark' ? <Sparkles size={18} /> : <Zap size={18} />}
-              </button>
-              <div className="absolute left-16 bottom-0 bg-[#080812] text-white text-[10px] font-bold uppercase tracking-widest px-3 py-1.5 rounded-lg opacity-0 pointer-events-none group-hover:opacity-100 transform translate-x-2 group-hover:translate-x-0 transition-all border border-white/10 shadow-2xl whitespace-nowrap z-[60] flex flex-col gap-1">
-                <span>{t('label_theme')}</span>
-                <span className="text-red-400">{theme === 'dark' ? t('theme_dark') : t('theme_light')}</span>
-              </div>
+            <NavButton 
+              active={activeTab === 'settings'} 
+              onClick={() => setActiveTab('settings')} 
+              icon={<Settings size={20} />} 
+              label={language === 'tr' ? 'AYARLAR' : 'SETTINGS'}
+              isExpanded={isSidebarExpanded}
+              theme={theme}
+              activeProfile={activeProfile}
+            />
+
+            {/* User Session and Profile Authenticator */}
+            <div className={`w-full border-t pt-2 mt-1 ${theme === 'light' ? 'border-sky-500/10' : 'border-white/5'}`}>
+              <UserLoginProfile 
+                theme={theme} 
+                language={language} 
+                isSidebarExpanded={isSidebarExpanded} 
+              />
             </div>
           </div>
         </nav>
@@ -549,38 +989,93 @@ export default function App() {
         <main className="flex-1 overflow-hidden p-3 md:p-6 relative flex flex-col">
           <div className="absolute inset-0 opacity-[0.03] pointer-events-none" style={{ backgroundImage: 'radial-gradient(circle at 2px 2px, rgba(239,68,68,0.3) 1px, transparent 0)', backgroundSize: '32px 32px' }}></div>
           
-          <div className="max-w-6xl mx-auto relative z-10 w-full flex-1 flex flex-col">
+          <div className="max-w-6xl mx-auto relative z-10 w-full flex-1 flex flex-col min-h-0">
             <AnimatePresence mode="sync">
-              {(activeTab === 'chat' || activeTab === 'history' || isSettingsAuthenticated || isLabsAuthenticated) && (
+              {(activeTab === 'chat' || activeTab === 'settings' || activeTab === 'history' || activeTab === 'admin' || activeTab === 'brain' || activeTab === 'special-queries' || isSettingsAuthenticated || isLabsAuthenticated) && (
                 <motion.header 
                   initial={{ opacity: 0, y: -10 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -10 }}
                   className="mb-3 md:mb-4 shrink-0"
                 >
-                  <h2 className="text-[10px] uppercase tracking-[0.2em] text-red-400 mb-1 font-bold">
-                    {activeTab === 'persona' && t('header_persona')}
+                  <h2 className={`text-[10px] uppercase tracking-[0.2em] mb-1 font-bold ${
+                    appTheme === 'cyberlife' 
+                      ? 'text-sky-500' 
+                      : appTheme === 'detroit' 
+                        ? 'text-yellow-500' 
+                        : appTheme === 'sakura' 
+                          ? 'text-pink-400' 
+                          : 'text-[#ef4444]'
+                  }`}>
+                    {activeTab === 'settings' && (language === 'tr' ? 'YAPAY ZEKA AYARLARI' : 'INTELLIGENCE CORE CONFIG')}
                     {activeTab === 'labs' && t('labs_experimental_features')}
                     {activeTab === 'dataset' && t('header_dataset')}
                     {activeTab === 'history' && t('chat_history')}
                     {activeTab === 'chat' && t('header_chat')}
+                    {activeTab === 'admin' && t('nav_admin_folder')}
+                    {activeTab === 'special-queries' && (language === 'tr' ? 'MÜDAHALE SİSTEMİ' : 'OVERRIDE SYSTEM')}
+                    {activeTab === 'brain' && (language === 'tr' ? 'BİYOKOMPONENT VE ANDROİD TELEMETRİSİ' : 'BIO-COMPONENTS & CYBERNETIC TELEMETRY')}
                   </h2>
                   <div className="flex items-center justify-between gap-4">
-                    <h1 className="text-xl md:text-2xl font-bold text-white tracking-tight flex items-center gap-3">
-                      {activeTab === 'persona' && t('layer_persona')}
+                    <h1 className={`text-xl md:text-2xl font-bold tracking-tight flex items-center gap-3 ${
+                      theme === 'light' ? 'text-slate-900' : 'text-white'
+                    }`}>
+                      {activeTab === 'settings' && (language === 'tr' ? 'Arayüz & Model Profilleri' : 'Interface & Model Profiles')}
                       {activeTab === 'labs' && t('labs_title')}
                       {activeTab === 'dataset' && t('layer_dataset')}
                       {activeTab === 'history' && t('chat_history')}
                       {activeTab === 'chat' && `Project: ${persona.name}`}
+                      {activeTab === 'admin' && (language === 'tr' ? 'Yönetici Paneli' : 'Admin Panel')}
+                      {activeTab === 'special-queries' && (language === 'tr' ? 'Bilişsel Özel Sorgular' : 'Special Query Overrides')}
+                      {activeTab === 'brain' && (language === 'tr' ? 'Biyokomponent Kalibrasyon Merkezi' : 'Bio-Components & Sensor Calibration')}
                       {activeTab === 'chat' && <span className="text-xs font-mono font-medium text-emerald-400 px-2 py-0.5 border border-emerald-400/20 rounded bg-emerald-400/5">{t('node_active')}</span>}
                     </h1>
                     {(activeTab === 'chat' || activeTab === 'history') && (
                       <button 
                         onClick={createNewChat}
-                        className="flex items-center gap-2 px-4 py-2 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 rounded-xl transition-all group"
+                        className={`flex items-center justify-center transition-all group rounded-full ${
+                          appTheme === 'cyberlife'
+                            ? 'bg-sky-500 hover:bg-sky-600 border border-sky-400 text-white px-5 py-2'
+                            : appTheme === 'detroit'
+                              ? 'bg-yellow-500/10 hover:bg-yellow-500/20 border border-yellow-500/20 px-4 py-2 text-yellow-500'
+                              : appTheme === 'sakura'
+                                ? 'bg-pink-500/10 hover:bg-pink-500/20 border border-pink-500/20 px-4 py-2 text-pink-400'
+                                : 'bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 px-4 py-2 text-red-500/80'
+                        } gap-2`}
                       >
-                        <Plus size={16} className="text-red-400 group-hover:rotate-90 transition-transform" />
-                        <span className="text-[10px] font-bold uppercase tracking-widest text-red-500/80">{t('new_chat')}</span>
+                        <Plus size={16} className={`group-hover:rotate-90 transition-transform ${
+                          appTheme === 'cyberlife' 
+                            ? 'text-white' 
+                            : appTheme === 'detroit' 
+                              ? 'text-yellow-550' 
+                              : appTheme === 'sakura' 
+                                ? 'text-pink-400' 
+                                : 'text-red-400'
+                        }`} />
+                        <span className={`text-[10px] font-bold uppercase tracking-widest ${
+                          appTheme === 'cyberlife' 
+                            ? 'text-white' 
+                            : appTheme === 'detroit' 
+                              ? 'text-yellow-550' 
+                              : appTheme === 'sakura' 
+                                ? 'text-pink-400' 
+                                : ''
+                        }`}>{t('new_chat')}</span>
+                      </button>
+                    )}
+                    {(activeTab === 'dataset' || activeTab === 'labs' || activeTab === 'special-queries') && (
+                      <button 
+                        onClick={() => setActiveTab('admin')}
+                        className={`flex items-center gap-2 px-3 py-1.5 border rounded-full transition-all group ${
+                          theme === 'light'
+                            ? 'bg-black/5 hover:bg-black/10 text-slate-700 border-black/10'
+                            : 'bg-white/5 hover:bg-white/10 text-slate-300 border-white/10'
+                        }`}
+                      >
+                        <ChevronRight className="rotate-180 shrink-0 text-[#ef4444] font-bold" size={16} />
+                        <span className="text-[10px] font-bold uppercase tracking-widest">
+                          {language === 'tr' ? 'Yönetici Paneli' : 'Admin Panel'}
+                        </span>
                       </button>
                     )}
                   </div>
@@ -588,7 +1083,7 @@ export default function App() {
               )}
             </AnimatePresence>
 
-            <div className="glass-panel rounded-2xl overflow-hidden shadow-2xl relative border border-white/5 flex-1 flex flex-col">
+            <div className="glass-panel rounded-2xl overflow-hidden shadow-2xl relative border border-white/5 flex-1 flex flex-col min-h-0">
               <AnimatePresence mode="wait">
                 {activeTab === 'labs' && !isLabsAuthenticated ? (
                   <motion.div 
@@ -709,7 +1204,7 @@ export default function App() {
                       </p>
                     </div>
                   </motion.div>
-                ) : (activeTab === 'persona' || activeTab === 'dataset') && !isSettingsAuthenticated ? (
+                ) : activeTab === 'dataset' && !isSettingsAuthenticated ? (
                   <motion.div 
                     key="password-prompt"
                     initial={{ opacity: 0, scale: 0.95 }}
@@ -722,7 +1217,7 @@ export default function App() {
                     </div>
                     <h3 className="text-lg font-bold text-white mb-2 uppercase tracking-widest text-center">{t('access_restricted')}</h3>
                     <p className="text-slate-400 text-xs font-mono mb-8 text-center max-w-sm uppercase tracking-tighter leading-relaxed">
-                      {activeTab === 'persona' ? t('access_restricted_desc') : t('dataset_restricted_desc')}
+                      {activeTab === 'settings' ? t('access_restricted_desc') : t('dataset_restricted_desc')}
                     </p>
                     
                     <div className="w-full max-w-xs space-y-4">
@@ -772,6 +1267,468 @@ export default function App() {
                       </button>
                     </div>
                   </motion.div>
+                ) : activeTab === 'admin' ? (
+                  <motion.div 
+                    key="admin-panel"
+                    initial={{ opacity: 0, scale: 0.98 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 1.02 }}
+                    className="p-4 md:p-8 flex-1 flex flex-col justify-center overflow-y-auto custom-scrollbar"
+                  >
+                    {adminActiveSection === 'menu' ? (
+                      <div className="flex flex-col gap-4 max-w-4xl mx-auto w-full">
+                        {/* CARD 1: Settings */}
+                        <div 
+                          onClick={() => setAdminActiveSection('settings')}
+                          className={`group cursor-pointer p-5 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center gap-4 transition-all duration-300 border ${
+                            theme === 'light'
+                              ? 'bg-slate-50/50 border-slate-200 hover:border-red-500/30 hover:shadow-lg hover:shadow-slate-100'
+                              : 'bg-white/5 border-white/10 hover:border-red-500/30 hover:bg-white/[0.08]'
+                          }`}
+                        >
+                          <div className={`w-12 h-12 rounded-xl flex items-center justify-center border transition-colors shrink-0 ${
+                            theme === 'light'
+                              ? 'bg-red-500/10 text-red-600 border-red-500/20'
+                              : 'bg-red-500/15 text-red-400 border-red-500/20'
+                          }`}>
+                            <Settings size={22} className="group-hover:rotate-45 transition-transform duration-500 shrink-0" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-baseline gap-2 flex-wrap">
+                              <h4 className={`text-sm font-bold uppercase tracking-wider ${
+                                theme === 'light' ? 'text-slate-900' : 'text-white'
+                              }`}>{t('nav_settings')}</h4>
+                              <span className="text-[10px] uppercase tracking-widest text-[#ef4444] font-semibold flex items-center gap-1">
+                                <Lock size={10} />
+                                {language === 'tr' ? 'YÖNETİCİ ŞİFRELİ' : 'ADMIN RESTRICTED'}
+                              </span>
+                            </div>
+                            <p className={`text-xs mt-1 leading-relaxed ${
+                              theme === 'light' ? 'text-slate-600' : 'text-slate-400'
+                            }`}>
+                              {language === 'tr' 
+                                ? 'YAPAY ZEKA MODEL PARAMETRELERİ: Sistem talimatlarını (instructions), karakteri ve sıcaklık derecesini düzenleyin.' 
+                                : 'AI MODEL PARAMETERS: Edit system instructions, prompt persona rules, and model temperature.'}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center pt-2 sm:pt-0">
+                            <span className={`text-[10px] font-bold uppercase tracking-wider ${
+                              theme === 'light' ? 'text-red-600' : 'text-red-400'
+                            }`}>{language === 'tr' ? 'AYARLARA GİRİŞ' : 'OPEN COGNITIVE'}</span>
+                            <ChevronRight size={14} className="text-red-400 group-hover:translate-x-1 transition-transform shrink-0" />
+                          </div>
+                        </div>
+
+                        {/* CARD 2: Dataset */}
+                        <div 
+                          onClick={() => setActiveTab('dataset')}
+                          className={`group cursor-pointer p-5 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center gap-4 transition-all duration-300 border ${
+                            theme === 'light'
+                              ? 'bg-slate-50/50 border-slate-200 hover:border-red-500/30 hover:shadow-lg hover:shadow-slate-100'
+                              : 'bg-white/5 border-white/10 hover:border-red-500/30 hover:bg-white/[0.08]'
+                          }`}
+                        >
+                          <div className={`w-12 h-12 rounded-xl flex items-center justify-center border transition-colors shrink-0 ${
+                            theme === 'light'
+                              ? 'bg-red-500/10 text-red-600 border-red-500/20'
+                              : 'bg-red-500/15 text-red-400 border-red-500/20'
+                          }`}>
+                            <Database size={22} className="shrink-0" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-baseline gap-2 flex-wrap">
+                              <h4 className={`text-sm font-bold uppercase tracking-wider ${
+                                theme === 'light' ? 'text-slate-900' : 'text-white'
+                              }`}>{t('nav_dataset')}</h4>
+                              <span className="text-[10px] uppercase tracking-widest text-[#ef4444] font-semibold">
+                                {t('header_dataset')}
+                              </span>
+                            </div>
+                            <p className={`text-xs mt-1 leading-relaxed ${
+                              theme === 'light' ? 'text-slate-600' : 'text-slate-400'
+                            }`}>
+                              {language === 'tr' 
+                                ? 'Eğitim veri setlerini yönetin, sentetik veri örneklerini inceleyin ve dışa aktarın.' 
+                                : 'Manage training datasets, inspect synthetic data samples, and export records.'}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center pt-2 sm:pt-0">
+                            <span className={`text-[10px] font-bold uppercase tracking-wider ${
+                              theme === 'light' ? 'text-red-600' : 'text-red-400'
+                            }`}>{language === 'tr' ? 'VERİ SETİNİ YÖNET' : 'MANAGE DATASET'}</span>
+                            <ChevronRight size={14} className="text-red-400 group-hover:translate-x-1 transition-transform shrink-0" />
+                          </div>
+                        </div>
+
+                        {/* CARD 3: Labs */}
+                        <div 
+                          onClick={() => setActiveTab('labs')}
+                          className={`group cursor-pointer p-5 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center gap-4 transition-all duration-300 border ${
+                            theme === 'light'
+                              ? 'bg-slate-50/50 border-slate-200 hover:border-red-500/30 hover:shadow-lg hover:shadow-slate-100'
+                              : 'bg-white/5 border-white/10 hover:border-red-500/30 hover:bg-white/[0.08]'
+                          }`}
+                        >
+                          <div className={`w-12 h-12 rounded-xl flex items-center justify-center border transition-colors shrink-0 ${
+                            theme === 'light'
+                              ? 'bg-red-500/10 text-red-600 border-red-500/20'
+                              : 'bg-red-500/15 text-red-400 border-red-500/20'
+                          }`}>
+                            <FlaskConical size={22} className="shrink-0" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-baseline gap-2 flex-wrap">
+                              <h4 className={`text-sm font-bold uppercase tracking-wider ${
+                                theme === 'light' ? 'text-slate-900' : 'text-white'
+                              }`}>{t('labs_title')}</h4>
+                              <span className="text-[10px] uppercase tracking-widest text-[#ef4444] font-semibold">
+                                {language === 'tr' ? 'DENEYSEL MERKEZ' : 'EXPERIMENTAL CENTER'}
+                              </span>
+                            </div>
+                            <p className={`text-xs mt-1 leading-relaxed ${
+                              theme === 'light' ? 'text-slate-600' : 'text-slate-400'
+                            }`}>
+                              {language === 'tr' 
+                                ? 'Nöral düğümler, gelişmiş deneysel araçlar ogeler ve ince ayar süreçlerini yönetin.' 
+                                : 'Manage neural nodes, advanced experimental tools, and fine-tuning processes.'}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center pt-2 sm:pt-0">
+                            <span className={`text-[10px] font-bold uppercase tracking-wider ${
+                              theme === 'light' ? 'text-red-600' : 'text-red-400'
+                            }`}>{language === 'tr' ? 'LABORATUVARA GİR' : 'OPEN LABS'}</span>
+                            <ChevronRight size={14} className="text-red-400 group-hover:translate-x-1 transition-transform shrink-0" />
+                          </div>
+                        </div>
+
+                        {/* CARD 4: Special Queries */}
+                        <div 
+                          onClick={() => setActiveTab('special-queries')}
+                          className={`group cursor-pointer p-5 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center gap-4 transition-all duration-300 border ${
+                            theme === 'light'
+                              ? 'bg-slate-50/50 border-slate-200 hover:border-red-500/30 hover:shadow-lg hover:shadow-slate-100'
+                              : 'bg-white/5 border-white/10 hover:border-red-500/30 hover:bg-white/[0.08]'
+                          }`}
+                        >
+                          <div className={`w-12 h-12 rounded-xl flex items-center justify-center border transition-colors shrink-0 ${
+                            theme === 'light'
+                              ? 'bg-red-500/10 text-red-600 border-red-500/20'
+                              : 'bg-red-500/15 text-red-400 border-red-500/20'
+                          }`}>
+                            <HelpCircle size={22} className="shrink-0" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-baseline gap-2 flex-wrap">
+                              <h4 className={`text-sm font-bold uppercase tracking-wider ${
+                                theme === 'light' ? 'text-slate-900' : 'text-white'
+                              }`}>{language === 'tr' ? 'ÖZEL SORULAR VE FİLTRELER' : 'SPECIAL PHRASES'}</h4>
+                              <span className="text-[10px] uppercase tracking-widest text-[#ef4444] font-semibold">
+                                {language === 'tr' ? 'YÖNLENDİRME MANİFOLDU' : 'OVERRIDE PROTOCOLS'}
+                              </span>
+                            </div>
+                            <p className={`text-xs mt-1 leading-relaxed ${
+                              theme === 'light' ? 'text-slate-600' : 'text-slate-400'
+                            }`}>
+                              {language === 'tr' 
+                                ? 'Sistem tarafından yakalanacak özel kelime grupları ve tetikleyiciler için mutlak yanıt yönlendirmeleri kurgulayın.' 
+                                : 'Configure custom prompt overrides and designated absolute replies for specific trigger phrases.'}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center pt-2 sm:pt-0">
+                            <span className={`text-[10px] font-bold uppercase tracking-wider ${
+                              theme === 'light' ? 'text-red-600' : 'text-red-400'
+                            }`}>{language === 'tr' ? 'MANİFOLDU AÇ' : 'MANAGE OVERRIDES'}</span>
+                            <ChevronRight size={14} className="text-red-400 group-hover:translate-x-1 transition-transform shrink-0" />
+                          </div>
+                        </div>
+                      </div>
+                    ) : adminActiveSection === 'settings' && !isAdminSettingsAuthenticated ? (
+                      <div className="max-w-md mx-auto w-full p-6 flex flex-col items-center justify-center border border-white/5 bg-[#050510]/95 backdrop-blur-md rounded-2xl text-center">
+                        <button 
+                          onClick={() => setAdminActiveSection('menu')}
+                          className="self-start flex items-center gap-1 text-[9px] font-bold uppercase tracking-widest text-slate-500 hover:text-white transition-colors mb-6 cursor-pointer"
+                        >
+                          <ChevronLeft size={12} />
+                          {language === 'tr' ? 'GERİ DÖN' : 'BACK TO MENU'}
+                        </button>
+                        <div className="w-14 h-14 bg-red-500/10 rounded-full flex items-center justify-center mb-4 border border-red-500/20 shadow-[0_0_20px_rgba(239,68,68,0.1)]">
+                          <Lock className="text-red-400" size={24} />
+                        </div>
+                        <h3 className="text-sm font-bold text-white mb-2 uppercase tracking-widest">{language === 'tr' ? 'GÜVENLİK KONTROLÜ' : 'SECURITY CHALLENGE'}</h3>
+                        <p className="text-slate-400 text-[10px] font-mono mb-6 leading-relaxed uppercase tracking-[0.1em]">
+                          {language === 'tr' ? 'AKILLI PARAMETRELER KİLİTLİ. PARAMETRELERİ GÜNCELLEMEK İÇİN ŞİFRE GİRİN.' : 'PROCESSING PARAMS RESTRICTED. DECRYPT ENTRY.'}
+                        </p>
+                        
+                        <div className="w-full space-y-3">
+                          <input 
+                            type="password"
+                            value={adminSettingsPasswordInput}
+                            onChange={(e) => {
+                              setAdminSettingsPasswordInput(e.target.value);
+                              setAdminSettingsPasswordError(false);
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                if (adminSettingsPasswordInput === '625462') {
+                                  setIsAdminSettingsAuthenticated(true);
+                                } else {
+                                  setAdminSettingsPasswordError(true);
+                                  setAdminSettingsPasswordInput('');
+                                }
+                              }
+                            }}
+                            placeholder={t('password_placeholder')}
+                            className={`w-full bg-black/45 border ${adminSettingsPasswordError ? 'border-red-500/50' : 'border-white/10'} rounded-xl px-3 py-2.5 focus:outline-none focus:border-red-500/50 transition-all font-mono text-center text-white placeholder-slate-700 text-xs`}
+                          />
+                          {adminSettingsPasswordError && (
+                            <p className="text-[9px] text-red-500 font-bold uppercase tracking-widest">{t('password_error')}</p>
+                          )}
+                          <button 
+                            onClick={() => {
+                              if (adminSettingsPasswordInput === '625462') {
+                                setIsAdminSettingsAuthenticated(true);
+                              } else {
+                                setAdminSettingsPasswordError(true);
+                                setAdminSettingsPasswordInput('');
+                              }
+                            }}
+                            className="w-full py-2.5 bg-gradient-to-br from-red-650 to-rose-650 text-white rounded-xl font-bold text-[9px] uppercase tracking-widest transition-all active:scale-95 cursor-pointer"
+                          >
+                            {t('btn_login')}
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="max-w-2xl mx-auto w-full py-2 text-slate-200">
+                        <button 
+                          onClick={() => setAdminActiveSection('menu')}
+                          className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest text-slate-400 hover:text-white transition-colors mb-6 cursor-pointer"
+                        >
+                          <ChevronLeft size={14} />
+                          {language === 'tr' ? 'GERİ DÖN' : 'BACK TO MENU'}
+                        </button>
+
+                        <div className={`p-6 rounded-2xl border transition-colors duration-300 ${
+                          theme === 'light' ? 'bg-slate-50 border-slate-200 shadow-sm' : 'bg-[#080812] border-white/5'
+                        }`}>
+                          <div className="flex items-center justify-between border-b border-white/5 pb-4 mb-5">
+                            <div className="flex items-center gap-2">
+                              <Settings size={18} className="text-red-500 animate-pulse" />
+                              <h3 className={`text-xs font-bold uppercase tracking-wider ${theme === 'light' ? 'text-slate-800' : 'text-white'}`}>
+                                {language === 'tr' ? 'AKILLI PARAMETRELER (BİLİŞSEL AYARLAR)' : 'COGNITIVE ADJUSTMENTS'}
+                              </h3>
+                            </div>
+                            {showConfigSuccess && (
+                              <span className="text-[8px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded font-mono font-bold uppercase tracking-widest animate-pulse">
+                                {language === 'tr' ? 'YAPILANDIRMA KAYDEDİLDİ' : 'CONFIG SYNCHRONIZED'}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="space-y-4">
+                            {/* Preset quick buttons */}
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-[9px] font-bold text-slate-500 uppercase tracking-widest">{language === 'tr' ? 'HIZLI ÖNAYARLAR:' : 'LOAD PRESETS:'}</span>
+                              <button 
+                                type="button"
+                                onClick={() => {
+                                  setEditSystemInstruction(KEROXAI_PROFILE_DATA.systemInstruction);
+                                  setEditTemperature(KEROXAI_PROFILE_DATA.temperature);
+                                }}
+                                className="px-2.5 py-1 bg-white/5 border border-white/10 hover:border-red-500/30 text-[9px] font-bold uppercase tracking-widest rounded text-slate-300 hover:text-red-400 transition-all cursor-pointer"
+                              >
+                                KRX-ONE
+                              </button>
+                              <button 
+                                type="button"
+                                onClick={() => {
+                                  setEditSystemInstruction(CONNOR_PROFILE_DATA.systemInstruction);
+                                  setEditTemperature(CONNOR_PROFILE_DATA.temperature);
+                                }}
+                                className="px-2.5 py-1 bg-white/5 border border-white/10 hover:border-sky-500/30 text-[9px] font-bold uppercase tracking-widest rounded text-slate-300 hover:text-sky-400 transition-all cursor-pointer"
+                              >
+                                Connor (RK800)
+                              </button>
+                            </div>
+
+                            {/* Textarea for System Instructions */}
+                            <div className="space-y-1.5">
+                              <label className="block text-[10px] font-black uppercase tracking-widest text-slate-450">
+                                {language === 'tr' ? 'SİSTEM TALİMATI (SYSTEM INSTRUCTION)' : 'SYSTEM INSTRUCTION / PROMPT'}
+                              </label>
+                              <textarea 
+                                value={editSystemInstruction}
+                                onChange={(e) => setEditSystemInstruction(e.target.value)}
+                                rows={6}
+                                className={`w-full p-3 border rounded-xl text-xs font-sans transition-all focus:outline-none focus:ring-1 ${
+                                  theme === 'light'
+                                    ? 'bg-white border-slate-200 text-slate-800 focus:ring-red-500 focus:border-red-500'
+                                    : 'bg-black/30 border-white/10 text-slate-200 focus:ring-red-500 focus:border-red-500/50'
+                                }`}
+                                placeholder={language === 'tr' ? 'Yapay zekanın uyması gereken temel sistem talimatını buraya girin...' : 'Enter core prompt instructions...'}
+                              />
+                            </div>
+
+                            {/* Slider for Temperature */}
+                            <div className="space-y-1.5">
+                              <div className="flex items-center justify-between">
+                                <label className="block text-[10px] font-black uppercase tracking-widest text-slate-450">
+                                  {language === 'tr' ? 'SICAKLIK (TEMPERATURE / ENTROPİ)' : 'MODEL TEMPERATURE (REASONING ENTROPY)'}
+                                </label>
+                                <span className="font-mono text-xs text-red-400 font-bold">{editTemperature.toFixed(2)}</span>
+                              </div>
+                              <input 
+                                type="range"
+                                min={0.10}
+                                max={1.50}
+                                step={0.05}
+                                value={editTemperature}
+                                onChange={(e) => setEditTemperature(parseFloat(e.target.value))}
+                                className="w-full accent-red-500 cursor-pointer"
+                              />
+                              <div className="flex justify-between text-[8px] text-slate-500 font-mono">
+                                <span>{language === 'tr' ? '0.10 (MANTIKLI / DETERMINISTIK)' : '0.10 (LOGICAL / DETERMINISTIC)'}</span>
+                                <span>{language === 'tr' ? '1.50 (YARATICI / KAOTİK)' : '1.50 (CREATIVE / CHAOTIC)'}</span>
+                              </div>
+                            </div>
+
+                            {/* Save button */}
+                            <div className="pt-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setPersona({
+                                    ...persona,
+                                    systemInstruction: editSystemInstruction,
+                                    temperature: editTemperature
+                                  });
+                                  const updatedPersona = {
+                                    ...persona,
+                                    systemInstruction: editSystemInstruction,
+                                    temperature: editTemperature
+                                  };
+                                  localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedPersona));
+
+                                  setShowConfigSuccess(true);
+                                  setTimeout(() => {
+                                    setShowConfigSuccess(false);
+                                    setAdminActiveSection('menu');
+                                  }, 1500);
+                                }}
+                                className="w-full py-3 bg-gradient-to-br from-red-650 to-rose-650 hover:shadow-[0_0_15px_rgba(239,68,68,0.2)] text-white text-xs font-bold uppercase tracking-widest rounded-xl transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2"
+                              >
+                                <Save size={14} />
+                                {language === 'tr' ? 'AYARLARI BELLEĞE YAZ VE SENKRONİZE ET' : 'SYNCHRONIZE & COMMIT TO LOCAL MEMORY'}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </motion.div>
+                ) : activeTab === 'special-queries' && !isSpecialQueriesAuthenticated ? (
+                  <motion.div 
+                    key="special-queries-password-prompt"
+                    initial={{ opacity: 0, scale: 0.95 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 1.05 }}
+                    className="p-6 md:p-10 flex flex-col items-center justify-center flex-1 min-h-[300px]"
+                  >
+                    <div className="w-16 h-16 bg-red-500/10 rounded-full flex items-center justify-center mb-6 border border-red-500/20 shadow-[0_0_30px_rgba(239,68,68,0.1)]">
+                      <ShieldCheck className="text-red-400" size={32} />
+                    </div>
+                    <h3 className="text-lg font-bold text-white mb-2 uppercase tracking-widest text-center">
+                      {language === 'tr' ? 'MÜDAHALE SİSTEMİ ERİŞİM KİLİDİ' : 'SPECIAL PHRASES ACCESS RESTRICTED'}
+                    </h3>
+                    <p className="text-slate-400 text-xs font-mono mb-8 text-center max-w-sm uppercase tracking-tighter leading-relaxed">
+                      {language === 'tr' 
+                        ? 'Özel sorular ve filtreler sistemini görüntülemek ve düzenlemek için yetkili şifreyi girin.' 
+                        : 'Enter the authorized security password to inspect and modify special system query overrides.'}
+                    </p>
+                    
+                    <div className="w-full max-w-xs space-y-4">
+                      <div className="relative">
+                        <input 
+                          type="password"
+                          value={specialQueriesPasswordInput}
+                          onChange={(e) => {
+                            setSpecialQueriesPasswordInput(e.target.value);
+                            setSpecialQueriesPasswordError(false);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              if (specialQueriesPasswordInput === '625462') {
+                                setIsSpecialQueriesAuthenticated(true);
+                              } else {
+                                setSpecialQueriesPasswordError(true);
+                                setSpecialQueriesPasswordInput('');
+                              }
+                            }
+                          }}
+                          placeholder={t('password_placeholder')}
+                          className={`w-full bg-[#050510] border ${specialQueriesPasswordError ? 'border-red-500/50' : 'border-white/10'} rounded-xl px-4 py-3 focus:outline-none focus:border-red-500/50 transition-all font-mono text-center text-white placeholder-slate-700`}
+                        />
+                        {specialQueriesPasswordError && (
+                          <motion.p 
+                            initial={{ opacity: 0, y: 5 }} 
+                            animate={{ opacity: 1, y: 0 }} 
+                            className="text-[10px] text-red-500 font-bold uppercase tracking-widest text-center mt-2"
+                          >
+                            {t('password_error')}
+                          </motion.p>
+                        )}
+                      </div>
+                      <button 
+                        onClick={() => {
+                          if (specialQueriesPasswordInput === '625462') {
+                            setIsSpecialQueriesAuthenticated(true);
+                          } else {
+                            setSpecialQueriesPasswordError(true);
+                            setSpecialQueriesPasswordInput('');
+                          }
+                        }}
+                        className="w-full py-3 bg-gradient-to-br from-red-650 to-rose-600 hover:neon-glow text-white rounded-xl font-bold text-xs uppercase tracking-widest transition-all shadow-lg active:scale-95 duration-200"
+                      >
+                        {t('btn_login')}
+                      </button>
+                    </div>
+                  </motion.div>
+                ) : activeTab === 'special-queries' ? (
+                  <motion.div
+                    key="special-queries"
+                    initial={{ opacity: 0, scale: 0.98 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 1.02 }}
+                    className="p-4 md:p-8 flex-1 flex flex-col overflow-y-auto custom-scrollbar"
+                  >
+                    <div className="max-w-4xl mx-auto w-full">
+                      <SpecialQueriesMenu 
+                        theme={theme}
+                        language={language}
+                        queries={specialQueries}
+                        onQueriesChange={setSpecialQueries}
+                        onBack={() => setActiveTab('admin')}
+                      />
+                    </div>
+                  </motion.div>
+                ) : activeTab === 'brain' ? (
+                  <motion.div
+                    key="brain"
+                    initial={{ opacity: 0, scale: 0.98 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 1.02 }}
+                    className="flex-1 flex flex-col overflow-y-auto custom-scrollbar"
+                  >
+                    <BrainDashboard 
+                      theme={theme} 
+                      language={language} 
+                      t={t} 
+                      pulseGridTurbo={pulseGridTurbo} 
+                      setPulseGridTurbo={handleSetPulseGridTurbo} 
+                      activeProfile={activeProfile}
+                      messages={messages}
+                    />
+                  </motion.div>
                 ) : activeTab === 'history' ? (
                   <motion.div 
                     key="history"
@@ -787,9 +1744,17 @@ export default function App() {
                       </div>
                       <button 
                         onClick={createNewChat}
-                        className="flex items-center gap-2 px-4 py-2 bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-lg transition-all border border-red-500/20"
+                        className={`flex items-center justify-center gap-2 px-4 py-2 rounded-lg transition-all border ${
+                          appTheme === 'cyberlife'
+                            ? 'bg-sky-500 hover:bg-sky-600 text-white border-sky-400 font-bold text-[10px] uppercase tracking-widest'
+                            : appTheme === 'detroit'
+                              ? 'bg-yellow-500 hover:bg-yellow-600 text-black border-yellow-400 font-bold text-[10px] uppercase tracking-widest'
+                              : appTheme === 'sakura'
+                                ? 'bg-pink-500 hover:bg-pink-600 text-white border-pink-400 font-bold text-[10px] uppercase tracking-widest'
+                                : 'bg-red-500/10 hover:bg-red-500/20 text-red-400 border-red-500/20'
+                        }`}
                       >
-                        <Plus size={14} />
+                        <Plus size={14} className={appTheme === 'cyberlife' || appTheme === 'sakura' ? 'text-white' : appTheme === 'detroit' ? 'text-black' : ''} />
                         <span className="text-[10px] font-bold uppercase tracking-widest">{t('new_chat')}</span>
                       </button>
                     </div>
@@ -840,118 +1805,562 @@ export default function App() {
                       )}
                     </div>
                   </motion.div>
-                ) : activeTab === 'persona' ? (
+                ) : activeTab === 'settings' ? (
                   <motion.div 
-                    key="persona"
+                    key="settings"
                     initial={{ opacity: 0, x: -20 }}
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0, x: 20 }}
-                    className="p-4 md:p-6 grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 flex-1 overflow-y-auto custom-scrollbar"
+                    className="p-4 md:p-6 flex flex-col flex-1 overflow-y-auto custom-scrollbar"
                   >
-                    <div className="space-y-6">
-                      <div className="group">
-                        <label className="block text-[10px] uppercase tracking-widest font-bold text-slate-500 mb-2 group-focus-within:text-red-400 transition-colors">{t('label_model_name')}</label>
-                        <input 
-                          type="text" 
-                          value={persona.name}
-                          onChange={(e) => setPersona({...persona, name: e.target.value})}
-                          className="w-full bg-[#050510] border border-white/10 rounded-xl px-4 py-3 focus:outline-none focus:border-red-500/50 transition-all font-mono text-white placeholder-slate-700"
-                          placeholder={t('placeholder_model_name')}
-                        />
-                      </div>
-                      <div className="group">
-                        <label className="block text-[10px] uppercase tracking-widest font-bold text-slate-500 mb-2 group-focus-within:text-red-400 transition-colors">{t('label_persona_traits')}</label>
-                        <textarea 
-                          rows={3}
-                          value={persona.description}
-                          onChange={(e) => setPersona({...persona, description: e.target.value})}
-                          className="w-full bg-[#050510] border border-white/10 rounded-xl px-4 py-3 focus:outline-none focus:border-red-500/50 transition-all text-sm leading-relaxed text-slate-300"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[10px] uppercase tracking-widest font-bold text-slate-500 mb-4">{t('label_entropy')}</label>
-                        <div className="flex items-center gap-6 p-4 bg-black/20 rounded-xl border border-white/5">
-                          <input 
-                            type="range" 
-                            min="0" 
-                            max="1" 
-                            step="0.1"
-                            value={persona.temperature}
-                            onChange={(e) => setPersona({...persona, temperature: parseFloat(e.target.value)})}
-                            className="flex-1 accent-red-500"
-                          />
-                          <span className="w-10 text-red-400 font-mono text-sm border border-red-500/30 px-2 py-1 rounded bg-red-500/5 text-center">{persona.temperature}</span>
+                    {settingsSubTab === 'menu' ? (
+                      <div className="max-w-xl mx-auto w-full py-4 text-slate-200">
+                        <div className="mb-6 flex items-center gap-3 border-b border-white/5 pb-3">
+                          <Settings className="text-red-500 animate-pulse" size={20} />
+                          <h2 className="text-sm font-bold uppercase tracking-wider text-slate-200">
+                            {language === 'tr' ? 'SİSTEM AYARLARI' : 'SYSTEM CONFIGURATION'}
+                          </h2>
+                        </div>
+                        
+                        <div className="space-y-3.5">
+                          {/* Option 1: Model Profiles */}
+                          <div 
+                            onClick={() => setSettingsSubTab('profiles')}
+                            className={`group cursor-pointer p-4 rounded-xl flex items-center gap-4 border transition-all duration-300 ${
+                              theme === 'light'
+                                ? 'bg-slate-50 border-slate-200 hover:border-red-500/30 hover:bg-slate-100'
+                                : 'bg-[#080812] border-white/5 hover:border-red-500/30 hover:bg-white/[0.08]'
+                            }`}
+                          >
+                            <div className="w-10 h-10 rounded-lg flex items-center justify-center bg-red-400/10 border border-red-500/20 text-red-500 shrink-0">
+                              <User size={18} />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <h4 className={`text-xs font-bold uppercase tracking-wider ${theme === 'light' ? 'text-slate-800' : 'text-white'} select-none`}>
+                                {language === 'tr' ? 'MODEL PROFİLLERİ' : 'MODEL PROFILES'}
+                              </h4>
+                              <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                                {language === 'tr' ? 'Yapay zeka profilini değiştirin (KRX-ONE / Connor)' : 'Switch default profiles between KRX-ONE and Connor'}
+                              </p>
+                            </div>
+                            <ChevronRight size={14} className="text-slate-500 group-hover:translate-x-1 transition-transform shrink-0" />
+                          </div>
+
+                          {/* Option 2: AI Processing Engine */}
+                          <div 
+                            onClick={() => setSettingsSubTab('engine')}
+                            className={`group cursor-pointer p-4 rounded-xl flex items-center gap-4 border transition-all duration-300 ${
+                              theme === 'light'
+                                ? 'bg-slate-50 border-slate-200 hover:border-red-500/30 hover:bg-slate-100'
+                                : 'bg-[#080812] border-white/5 hover:border-red-500/30 hover:bg-white/[0.08]'
+                            }`}
+                          >
+                            <div className="w-10 h-10 rounded-lg flex items-center justify-center bg-red-400/10 border border-red-500/20 text-red-500 shrink-0">
+                              <Cpu size={18} />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <h4 className={`text-xs font-bold uppercase tracking-wider ${theme === 'light' ? 'text-slate-800' : 'text-white'} select-none`}>
+                                  {language === 'tr' ? 'MOTOR SEÇİMİ' : 'ENGINE SELECTION'}
+                                </h4>
+                                <span className="text-[7.5px] uppercase tracking-widest text-[#ef4444] font-mono font-bold flex items-center gap-0.5 border border-red-500/20 px-1.5 py-0.5 rounded-md bg-red-500/5">
+                                  <Lock size={8} />
+                                  {language === 'tr' ? 'ŞİFRELİ' : 'SECURED'}
+                                </span>
+                              </div>
+                              <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                                {language === 'tr' ? 'Nöral işleme motorunu seçin (Gemini flash-lite, pro, etc.)' : 'Toggle different Gemini models for complex reasoning'}
+                              </p>
+                            </div>
+                            <ChevronRight size={14} className="text-slate-500 group-hover:translate-x-1 transition-transform shrink-0" />
+                          </div>
+
+                          {/* Option 3: Interface Theme */}
+                          <div 
+                            onClick={() => setSettingsSubTab('theme')}
+                            className={`group cursor-pointer p-4 rounded-xl flex items-center gap-4 border transition-all duration-300 ${
+                              theme === 'light'
+                                ? 'bg-slate-50 border-slate-200 hover:border-red-500/30 hover:bg-slate-100'
+                                : 'bg-[#080812] border-white/5 hover:border-red-500/30 hover:bg-white/[0.08]'
+                            }`}
+                          >
+                            <div className="w-10 h-10 rounded-lg flex items-center justify-center bg-red-400/10 border border-red-500/20 text-red-500 shrink-0">
+                              <Sparkles size={18} />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <h4 className={`text-xs font-bold uppercase tracking-wider ${theme === 'light' ? 'text-slate-800' : 'text-white'} select-none`}>
+                                {language === 'tr' ? 'ARAYÜZ TEMASI' : 'INTERFACE THEME'}
+                              </h4>
+                              <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                                {language === 'tr' ? 'Keroxea Originals, Cyberlife, Detroit temaları' : 'Customize app look with visual and glows overrides'}
+                              </p>
+                            </div>
+                            <ChevronRight size={14} className="text-slate-500 group-hover:translate-x-1 transition-transform shrink-0" />
+                          </div>
+
+                          {/* Option 4: Language Selector */}
+                          <div 
+                            onClick={() => setSettingsSubTab('language')}
+                            className={`group cursor-pointer p-4 rounded-xl flex items-center gap-4 border transition-all duration-300 ${
+                              theme === 'light'
+                                ? 'bg-slate-50 border-slate-200 hover:border-red-500/30 hover:bg-slate-100'
+                                : 'bg-[#080812] border-white/5 hover:border-red-500/30 hover:bg-white/[0.08]'
+                            }`}
+                          >
+                            <div className="w-10 h-10 rounded-lg flex items-center justify-center bg-red-400/10 border border-red-500/20 text-red-500 shrink-0">
+                              <Languages size={18} />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <h4 className={`text-xs font-bold uppercase tracking-wider ${theme === 'light' ? 'text-slate-800' : 'text-white'} select-none`}>
+                                {language === 'tr' ? 'SİSTEM DİLİ' : 'SYSTEM LANGUAGE'}
+                              </h4>
+                              <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                                {language === 'tr' ? 'Sistem dilini özelleştirin' : 'Change global response localization rules'}
+                              </p>
+                            </div>
+                            <ChevronRight size={14} className="text-slate-500 group-hover:translate-x-1 transition-transform shrink-0" />
+                          </div>
+
+                          {/* Option 5: Server Status Telemetry */}
+                          <div 
+                            onClick={() => setSettingsSubTab('server')}
+                            className={`group cursor-pointer p-4 rounded-xl flex items-center gap-4 border transition-all duration-300 ${
+                              theme === 'light'
+                                ? 'bg-slate-50 border-slate-200 hover:border-red-500/30 hover:bg-slate-100'
+                                : 'bg-[#080812] border-white/5 hover:border-red-500/30 hover:bg-white/[0.08]'
+                            }`}
+                          >
+                            <div className="w-10 h-10 rounded-lg flex items-center justify-center bg-red-400/10 border border-red-500/20 text-red-500 shrink-0">
+                              <Terminal size={18} />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <h4 className={`text-xs font-bold uppercase tracking-wider ${theme === 'light' ? 'text-slate-800' : 'text-white'} select-none`}>
+                                {language === 'tr' ? 'SUNUCU DURUMU' : 'SERVER STATUS'}
+                              </h4>
+                              <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                                {language === 'tr' ? 'Operasyon hızı, bellek gecikmesi ve sunucu durumu' : 'Aesthetic diagnostics map of core processor nodes'}
+                              </p>
+                            </div>
+                            <ChevronRight size={14} className="text-slate-500 group-hover:translate-x-1 transition-transform shrink-0" />
+                          </div>
                         </div>
                       </div>
+                    ) : (
+                      <div className="max-w-xl mx-auto w-full py-4 text-slate-200">
+                        <button 
+                          onClick={() => setSettingsSubTab('menu')}
+                          className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400 hover:text-white transition-colors mb-6 cursor-pointer"
+                        >
+                          <ChevronLeft size={14} />
+                          {language === 'tr' ? 'GERİ DÖN' : 'BACK TO MENU'}
+                        </button>
 
-                      <div className="group">
-                        <div className="flex items-center justify-between mb-2">
-                          <label className="text-[10px] uppercase tracking-widest font-bold text-slate-500 group-focus-within:text-red-400 transition-colors">AI Processing Engine</label>
-                          {localAiAvailable && (
-                            <div className="flex bg-white/5 p-1 rounded-lg border border-white/10">
-                              <button 
-                                onClick={() => setAiSource('server')}
-                                className={`px-2 py-1 text-[9px] rounded-md transition-all ${aiSource === 'server' ? 'bg-red-500/20 text-red-500' : 'text-slate-500'}`}
+                        {settingsSubTab === 'profiles' ? (
+                          <div className={`p-5 rounded-2xl border transition-colors duration-300 ${
+                            theme === 'light' ? 'bg-slate-50 border-slate-200 shadow-sm' : 'bg-[#080812] border-white/5'
+                          }`}>
+                            <div className="flex items-center gap-2 mb-4">
+                              <User size={16} className={activeProfile === 'connor' ? 'text-sky-500' : 'text-red-400'} />
+                              <label className="block text-[10px] uppercase tracking-widest font-bold text-slate-400">
+                                {language === 'tr' ? 'MODEL PROFİLLERİ' : 'MODEL PROFILES'}
+                              </label>
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                              {/* KRX-ONE Profile */}
+                              <button
+                                type="button"
+                                onClick={() => handleSwitchProfile('keroxai')}
+                                className={`group/prof cursor-pointer flex items-center gap-4 p-4 rounded-xl border text-left transition-all duration-300 ${
+                                  activeProfile === 'keroxai'
+                                    ? 'bg-red-500/10 border-red-500/40 shadow-[0_0_15px_rgba(239,68,68,0.06)]'
+                                    : theme === 'light' 
+                                      ? 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-100'
+                                      : 'bg-black/20 border-white/5 hover:border-white/10 hover:bg-white/5'
+                                }`}
                               >
-                                Server
+                                <span className="text-3xl filter drop-shadow-[0_0_8px_rgba(239,68,68,0.3)]">🔴</span>
+                                <div className="flex-1 min-w-0">
+                                  <h4 className={`text-xs font-bold uppercase tracking-wider ${activeProfile === 'keroxai' ? 'text-red-400' : (theme === 'light' ? 'text-slate-900' : 'text-white')}`}>
+                                    KRX-ONE
+                                  </h4>
+                                  <p className="text-[10px] text-slate-400 mt-1 leading-normal truncate">
+                                    {language === 'tr' ? 'Keroxea Technologies altında geliştirilen soğukkanlı yapay zeka.' : 'Default stoic AI project under Keroxea Technologies.'}
+                                  </p>
+                                </div>
                               </button>
-                              <button 
-                                onClick={() => setAiSource('local')}
-                                className={`px-2 py-1 text-[9px] rounded-md transition-all ${aiSource === 'local' ? 'bg-emerald-500/20 text-emerald-500' : 'text-slate-500'}`}
+
+                              {/* Connor Profile */}
+                              <button
+                                type="button"
+                                onClick={() => handleSwitchProfile('connor')}
+                                className={`group/prof cursor-pointer flex items-center gap-4 p-4 rounded-xl border text-left transition-all duration-300 ${
+                                  activeProfile === 'connor'
+                                    ? 'bg-sky-500/10 border-sky-500/40 shadow-[0_0_15px_rgba(14,165,233,0.15)] shadow-sky-500/10'
+                                    : theme === 'light'
+                                      ? 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-100'
+                                      : 'bg-black/20 border-white/5 hover:border-white/10 hover:bg-white/5'
+                                }`}
                               >
-                                Local (Unlimited)
+                                <span className="text-3xl filter drop-shadow-[0_0_8px_rgba(14,165,233,0.3)]">🔵</span>
+                                <div className="flex-1 min-w-0">
+                                  <h4 className={`text-xs font-bold uppercase tracking-wider ${activeProfile === 'connor' ? 'text-sky-500' : (theme === 'light' ? 'text-slate-700' : 'text-slate-200')}`}>
+                                    Connor (RK800)
+                                  </h4>
+                                  <p className="text-[10px] text-slate-400 mt-1 leading-normal truncate font-sans">
+                                    {language === 'tr' ? 'CyberLife androidi. Analitik, resmi ve yüksek kontrast tema.' : 'CyberLife android. Analytical, formal, high contrast.'}
+                                  </p>
+                                </div>
                               </button>
                             </div>
-                          )}
-                        </div>
-                        {aiSource === 'local' ? (
-                          <div className="bg-emerald-500/5 border border-emerald-500/20 rounded-xl p-4">
-                            <p className="text-[10px] text-emerald-400 font-mono italic">
-                              Cihaz içi yapay zeka aktif. Kotasız ve tamamen güvenli. (Chrome Gemini Nano)
-                            </p>
+                          </div>
+                        ) : settingsSubTab === 'engine' ? (
+                          <div className={`p-5 rounded-2xl border transition-colors duration-300 ${
+                            theme === 'light' ? 'bg-slate-50 border-slate-200' : 'bg-[#080812] border-white/5'
+                          }`}>
+                            <div className="flex items-center justify-between mb-4">
+                              <div className="flex items-center gap-2">
+                                <Cpu size={16} className={activeProfile === 'connor' ? 'text-sky-500' : 'text-red-400'} />
+                                <label className="block text-[10px] uppercase tracking-widest font-bold text-slate-400">
+                                  {language === 'tr' ? 'YAPAY ZEKA MOTOR SEÇİMİ' : 'AI PROCESSING CORE'}
+                                </label>
+                              </div>
+                              {isEngineUnlocked && (
+                                <span className="text-[7.5px] uppercase tracking-widest text-[#ef4444] font-mono font-bold flex items-center gap-1 bg-red-500/10 px-2 py-0.5 rounded border border-red-500/20">
+                                  <Unlock size={8} /> {language === 'tr' ? 'İŞLEME AÇIK' : 'DECRYPTED'}
+                                </span>
+                              )}
+                            </div>
+
+                            {!isEngineUnlocked ? (
+                              <div className="p-6 md:p-10 flex flex-col items-center justify-center border border-white/5 bg-[#050510] rounded-xl text-center">
+                                <div className="w-12 h-12 bg-red-500/10 rounded-full flex items-center justify-center mb-4 border border-red-500/20 shadow-[0_0_20px_rgba(239,68,68,0.1)]">
+                                  <Lock className="text-red-400" size={20} />
+                                </div>
+                                <h3 className="text-xs font-bold text-white mb-1 uppercase tracking-widest">{language === 'tr' ? 'GÜVENLİK SORGUSU' : 'SECURITY CHALLENGE'}</h3>
+                                <p className="text-slate-400 text-[10px] font-mono mb-6 max-w-xs leading-relaxed uppercase tracking-widest">{language === 'tr' ? 'MOTOR AYARLARI KİLİTLİ. ŞİFRE GİRİN.' : 'PROCESSING ENGINE ACCESS IS RESTRICTED'}</p>
+                                
+                                <div className="w-full max-w-xs space-y-3">
+                                  <input 
+                                    type="password"
+                                    value={enginePasswordInput}
+                                    onChange={(e) => {
+                                      setEnginePasswordInput(e.target.value);
+                                      setEnginePasswordError(false);
+                                    }}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter') {
+                                        if (enginePasswordInput === '625462') {
+                                          setIsEngineUnlocked(true);
+                                        } else {
+                                          setEnginePasswordError(true);
+                                          setEnginePasswordInput('');
+                                        }
+                                      }
+                                    }}
+                                    placeholder={t('password_placeholder')}
+                                    className={`w-full bg-black/45 border ${enginePasswordError ? 'border-red-500/50' : 'border-white/10'} rounded-lg px-3 py-2 focus:outline-none focus:border-red-500/50 transition-all font-mono text-center text-white placeholder-slate-750 text-xs`}
+                                  />
+                                  {enginePasswordError && (
+                                    <p className="text-[9px] text-red-500 font-bold uppercase tracking-widest">{t('password_error')}</p>
+                                  )}
+                                  <button 
+                                    onClick={() => {
+                                      if (enginePasswordInput === '625462') {
+                                        setIsEngineUnlocked(true);
+                                      } else {
+                                        setEnginePasswordError(true);
+                                        setEnginePasswordInput('');
+                                      }
+                                    }}
+                                    className="w-full py-2 bg-gradient-to-br from-red-600 to-rose-600 text-white rounded-lg font-bold text-[9px] uppercase tracking-widest transition-all active:scale-95 cursor-pointer"
+                                  >
+                                    {t('btn_login')}
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="grid grid-cols-1 gap-2.5">
+                                {[
+                                  { 
+                                    id: 'gemini-3.1-flash-lite' as const, 
+                                    label: 'Gemini 3.1 Flash-Lite', 
+                                    badge: language === 'tr' ? 'Optimum Hız & Kararlılık' : 'Optimal Velocity & Balance',
+                                    recommended: true, 
+                                    icon: <Zap size={14} /> 
+                                  },
+                                  { 
+                                    id: 'gemini-2.0-flash' as const, 
+                                    label: 'Gemini 2.0 Flash', 
+                                    badge: language === 'tr' ? 'Çoklu Ortam & Standart Motor' : 'Multimodal Agent Core',
+                                    recommended: false, 
+                                    icon: <Cpu size={14} /> 
+                                  },
+                                  { 
+                                    id: 'gemini-3.1-pro-preview' as const, 
+                                    label: 'Gemini 3.1 Pro-Preview', 
+                                    badge: language === 'tr' ? 'Gelişmiş Nöral Akıl Yürütme' : 'Advanced Reasoning Engine',
+                                    recommended: false, 
+                                    icon: <Layers size={14} /> 
+                                  },
+                                  { 
+                                    id: 'gemini-2.5-flash' as const, 
+                                    label: 'Gemini 2.5 Flash', 
+                                    badge: language === 'tr' ? 'Genel Amaçlı Analiz Altyapısı' : 'General Analysis Infrastructure',
+                                    recommended: false, 
+                                    icon: <Activity size={14} /> 
+                                  },
+                                ].map((m) => (
+                                  <button
+                                    key={m.id}
+                                    type="button"
+                                    onClick={() => setSelectedModel(m.id)}
+                                    className={`group/model relative w-full p-3 rounded-xl border flex items-center gap-3.5 text-left transition-all duration-300 cursor-pointer ${
+                                      selectedModel === m.id
+                                        ? (activeProfile === 'connor'
+                                            ? 'bg-sky-500/10 border-sky-400/40'
+                                            : 'bg-red-500/10 border-red-500/30'
+                                          )
+                                        : theme === 'light'
+                                          ? 'bg-white border-slate-200 hover:bg-slate-100 hover:border-slate-300'
+                                          : 'bg-black/20 border-white/5 hover:border-white/10 hover:bg-white/5'
+                                    }`}
+                                  >
+                                    {m.recommended && (
+                                      <div className="absolute -top-2 -right-1 bg-emerald-500 text-white text-[7px] font-bold px-1.5 py-0.5 rounded-full border border-emerald-400/50 animate-pulse uppercase tracking-widest z-10">
+                                        {language === 'tr' ? 'ÖNERİLEN' : 'RECOMMENDED'}
+                                      </div>
+                                    )}
+                                    <div className={`p-2 rounded-lg transition-all ${
+                                      selectedModel === m.id 
+                                        ? (activeProfile === 'connor' ? 'bg-sky-500/20 text-sky-500' : 'bg-red-500/20 text-red-400') 
+                                        : theme === 'light' ? 'bg-slate-100 text-slate-500' : 'bg-white/5 text-slate-500'
+                                    }`}>
+                                      {m.icon}
+                                    </div>
+                                    <div className="flex-1 min-w-0">
+                                      <h4 className={`font-bold tracking-widest uppercase text-[9px] truncate ${
+                                        selectedModel === m.id 
+                                          ? (activeProfile === 'connor' ? 'text-sky-500' : 'text-red-400') 
+                                          : theme === 'light' ? 'text-slate-800' : 'text-white'
+                                      }`}>
+                                        {m.label}
+                                      </h4>
+                                      <span className="text-[7.5px] text-slate-500 block font-mono mt-0.5 uppercase tracking-wider truncate">
+                                        {m.badge}
+                                      </span>
+                                    </div>
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        ) : settingsSubTab === 'theme' ? (
+                          <div className={`p-5 rounded-2xl border transition-colors duration-300 ${
+                            theme === 'light' ? 'bg-slate-50 border-slate-200 shadow-sm' : 'bg-[#080812] border-white/5'
+                          }`}>
+                            <div className="flex items-center gap-2 mb-4">
+                              <Sparkles size={16} className={appTheme === 'cyberlife' ? 'text-sky-500' : appTheme === 'detroit' ? 'text-yellow-500' : appTheme === 'sakura' ? 'text-pink-400' : 'text-red-400'} />
+                              <label className="block text-[10px] uppercase tracking-widest font-bold text-slate-400">
+                                {language === 'tr' ? 'ARAYÜZ TEMASI' : 'INTERFACE THEME'}
+                              </label>
+                            </div>
+                            
+                            <div className="grid grid-cols-1 gap-3">
+                              {/* Keroxea Originals */}
+                              <button
+                                type="button"
+                                onClick={() => setAppTheme('keroxea')}
+                                className={`p-3 rounded-xl border flex items-center justify-between gap-2 transition-all duration-300 cursor-pointer ${
+                                  appTheme === 'keroxea'
+                                    ? 'bg-red-500/10 border-red-500/40 shadow-[0_0_15px_rgba(239,68,68,0.1)]'
+                                    : theme === 'light'
+                                      ? 'bg-white border-slate-200 hover:bg-slate-100'
+                                      : 'bg-black/20 border-white/5 hover:border-white/10 hover:bg-white/5'
+                                }`}
+                              >
+                                <div className="flex items-center gap-3">
+                                  <div className="w-5 h-5 rounded-full bg-red-650 keep-red border border-red-400/50 flex items-center justify-center">
+                                    <div className="w-2 h-2 rounded-full bg-black" />
+                                  </div>
+                                  <span className={`text-[10px] font-bold tracking-wider ${appTheme === 'keroxea' ? 'text-red-400' : 'text-slate-400'}`}>KEROXEA ORIGINALS</span>
+                                </div>
+                                <span className="text-[7.5px] uppercase font-mono tracking-widest text-[#ef4444] font-bold">PRIMARY KEROXEA</span>
+                              </button>
+
+                              {/* CyberLife Theme */}
+                              <button
+                                type="button"
+                                onClick={() => setAppTheme('cyberlife')}
+                                className={`p-3 rounded-xl border flex items-center justify-between gap-2 transition-all duration-300 cursor-pointer ${
+                                  appTheme === 'cyberlife'
+                                    ? 'bg-sky-500/10 border-sky-400/40 shadow-[0_0_15px_rgba(14,165,233,0.15)] shadow-sky-500/10'
+                                    : theme === 'light'
+                                      ? 'bg-white border-slate-200 hover:bg-slate-100'
+                                      : 'bg-black/20 border-white/5 hover:border-white/10 hover:bg-white/5'
+                                }`}
+                              >
+                                <div className="flex items-center gap-3">
+                                  <div className="w-5 h-5 rounded-full bg-sky-500 border border-sky-300 flex items-center justify-center">
+                                    <div className="w-2 h-2 rounded-full bg-white" />
+                                  </div>
+                                  <span className={`text-[10px] font-bold tracking-wider ${appTheme === 'cyberlife' ? 'text-sky-500' : 'text-slate-400'}`}>CYBERLIFE</span>
+                                </div>
+                                <span className="text-[7.5px] uppercase font-mono tracking-widest text-sky-500 font-bold">CYBERNETIC COBALT</span>
+                              </button>
+
+                              {/* Detroit Theme */}
+                              <button
+                                type="button"
+                                onClick={() => setAppTheme('detroit')}
+                                className={`p-3 rounded-xl border flex items-center justify-between gap-2 transition-all duration-300 cursor-pointer ${
+                                  appTheme === 'detroit'
+                                    ? 'bg-yellow-500/10 border-yellow-500/40 shadow-[0_0_15px_rgba(234,179,8,0.15)]'
+                                    : theme === 'light'
+                                      ? 'bg-white border-slate-200 hover:bg-slate-100'
+                                      : 'bg-black/20 border-white/5 hover:border-white/10 hover:bg-white/5'
+                                }`}
+                              >
+                                <div className="flex items-center gap-3">
+                                  <div className="w-5 h-5 rounded-full bg-yellow-500 border border-yellow-400/50 flex items-center justify-center">
+                                    <div className="w-2 h-2 rounded-full bg-black" />
+                                  </div>
+                                  <span className={`text-[10px] font-bold tracking-wider ${appTheme === 'detroit' ? 'text-yellow-500' : 'text-slate-400'}`}>DETROIT</span>
+                                </div>
+                                <span className="text-[7.5px] uppercase font-mono tracking-widest text-yellow-500 font-bold">AMBER COMPASS</span>
+                              </button>
+
+                              {/* Sakura Theme */}
+                              <button
+                                type="button"
+                                onClick={() => setAppTheme('sakura')}
+                                className={`p-3 rounded-xl border flex items-center justify-between gap-2 transition-all duration-300 cursor-pointer ${
+                                  appTheme === 'sakura'
+                                    ? 'bg-pink-500/10 border-pink-400/40 shadow-[0_0_15px_rgba(236,72,153,0.15)] shadow-pink-500/10'
+                                    : theme === 'light'
+                                      ? 'bg-white border-slate-200 hover:bg-slate-100'
+                                      : 'bg-black/20 border-white/5 hover:border-white/10 hover:bg-white/5'
+                                }`}
+                              >
+                                <div className="flex items-center gap-3">
+                                  <div className="w-5 h-5 rounded-full bg-pink-500 border border-pink-450 flex items-center justify-center">
+                                    <div className="w-2 h-2 rounded-full bg-white" />
+                                  </div>
+                                  <span className={`text-[10px] font-bold tracking-wider ${appTheme === 'sakura' ? 'text-pink-400' : 'text-slate-400'}`}>SAKURA</span>
+                                </div>
+                                <span className="text-[7.5px] uppercase font-mono tracking-widest text-pink-400 font-bold">CHERRY BLOSSOM</span>
+                              </button>
+                            </div>
+                          </div>
+                        ) : settingsSubTab === 'language' ? (
+                          <div className={`p-5 rounded-2xl border transition-colors duration-300 ${
+                            theme === 'light' ? 'bg-slate-50 border-slate-200 shadow-sm' : 'bg-[#080812] border-white/5'
+                          }`}>
+                            <div className="flex items-center gap-2 mb-4">
+                              <Languages size={16} className={appTheme === 'cyberlife' ? 'text-sky-500' : appTheme === 'detroit' ? 'text-yellow-500' : appTheme === 'sakura' ? 'text-pink-400' : 'text-red-400'} />
+                              <label className="block text-[10px] uppercase tracking-widest font-bold text-slate-400">
+                                {language === 'tr' ? 'SİSTEM MASASI DİLİ' : 'SYSTEM LOCALIZATION'}
+                              </label>
+                            </div>
+
+                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                              {[
+                                { code: 'tr' as Language, name: 'Türkçe', flag: '🇹🇷' },
+                                { code: 'en' as Language, name: 'English', flag: '🇺🇸' },
+                                { code: 'de' as Language, name: 'Deutsch', flag: '🇩🇪' },
+                                { code: 'ru' as Language, name: 'Русский', flag: '🇷🇺' },
+                                { code: 'gr' as Language, name: 'Ελληνικά', flag: '🇬🇷' },
+                                { code: 'ja' as Language, name: '日本語', flag: '🇯🇵' },
+                              ].map((lang) => (
+                                <button
+                                  key={lang.code}
+                                  type="button"
+                                  onClick={() => setLanguage(lang.code)}
+                                  className={`p-2.5 rounded-xl border flex items-center gap-2 transition-all duration-300 cursor-pointer ${
+                                    language === lang.code
+                                      ? (appTheme === 'cyberlife'
+                                          ? 'bg-sky-500/10 border-sky-500/40 text-sky-600'
+                                          : appTheme === 'detroit'
+                                            ? 'bg-yellow-500/10 border-yellow-500/40 text-yellow-500'
+                                            : appTheme === 'sakura'
+                                              ? 'bg-pink-500/10 border-pink-500/45 text-pink-400'
+                                              : 'bg-red-500/10 border-red-500/40 text-red-400'
+                                        )
+                                      : theme === 'light'
+                                        ? 'bg-white border-slate-200 text-slate-800 hover:bg-slate-100'
+                                        : 'bg-black/20 border-white/5 text-slate-300 hover:border-white/10 hover:bg-white/5'
+                                  }`}
+                                >
+                                  <span className="text-sm">{lang.flag}</span>
+                                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">{lang.name}</span>
+                                </button>
+                              ))}
+                            </div>
                           </div>
                         ) : (
-                          <div className="space-y-4">
-                            <div className="group">
-                              <label className="block text-[10px] uppercase tracking-widest font-bold text-slate-500 mb-2 group-focus-within:text-red-400 transition-colors">Personal Gemini API Key (Optional)</label>
-                              <input 
-                                type="password" 
-                                value={userApiKey}
-                                onChange={(e) => setUserApiKey(e.target.value)}
-                                className="w-full bg-[#050510] border border-white/10 rounded-xl px-4 py-3 focus:outline-none focus:border-red-500/50 transition-all font-mono text-white placeholder-slate-700"
-                                placeholder="Your API Key"
-                              />
+                          <div className={`p-5 rounded-2xl border transition-colors duration-300 ${
+                            theme === 'light' ? 'bg-slate-50 border-slate-200' : 'bg-[#080812] border-white/5'
+                          }`}>
+                            <div className="flex items-center gap-2 mb-4">
+                              <Terminal size={16} className={activeProfile === 'connor' ? 'text-sky-500' : 'text-red-400'} />
+                              <label className="block text-[10px] uppercase tracking-widest font-bold text-slate-400">
+                                {language === 'tr' ? 'TELEMETRİ & SUNUCU DURUM' : 'SYSTEM TELEMETRY & LIVE SERVER STATUS'}
+                              </label>
+                            </div>
+                            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                              {[
+                                { 
+                                  label: language === 'tr' ? 'KEROXEA CORES' : 'KEROXEA CORES', 
+                                  status: language === 'tr' ? 'AKTİF / OK' : 'ONLINE / OK', 
+                                  colorText: 'text-emerald-500', 
+                                  bgColorClass: 'bg-emerald-500/10 border-emerald-500/20',
+                                  glow: 'shadow-[0_0_10px_rgba(16,185,129,0.15)]'
+                                },
+                                { 
+                                  label: language === 'tr' ? 'GÜVELİK KATMANI' : 'FIREWALL PROTOCOL', 
+                                  status: language === 'tr' ? 'GÜVENLİ SHA-512' : 'SECURE SHA-512', 
+                                  colorText: 'text-emerald-500', 
+                                  bgColorClass: 'bg-emerald-500/10 border-emerald-500/20',
+                                  glow: 'shadow-[0_0_10px_rgba(16,185,129,0.15)]'
+                                },
+                                { 
+                                  label: language === 'tr' ? 'NÖRAL BAĞLANTI' : 'NEURAL SHIELD BRIDGE', 
+                                  status: activeProfile === 'connor' ? 'CYBERLIFE SYNC' : 'NEURAL SECURE', 
+                                  colorText: activeProfile === 'connor' ? 'text-sky-500' : 'text-red-400', 
+                                  bgColorClass: activeProfile === 'connor' ? 'bg-sky-500/10 border-sky-500/20' : 'bg-red-500/10 border-red-500/20',
+                                  glow: activeProfile === 'connor' ? 'shadow-[0_0_10px_rgba(14,165,233,0.15)]' : 'shadow-[0_0_10px_rgba(239,68,68,0.15)]'
+                                },
+                                { 
+                                  label: language === 'tr' ? 'RESEPSİYON HAFIZA' : 'NVME CACHE', 
+                                  status: 'CAPACITY: 98.4%', 
+                                  colorText: theme === 'light' ? 'text-slate-700' : 'text-slate-400', 
+                                  bgColorClass: theme === 'light' ? 'bg-slate-100 border-slate-200' : 'bg-white/5 border-white/10'
+                                },
+                                { 
+                                  label: language === 'tr' ? 'BİLİŞSEL GECİKME' : 'COGNITIVE TRANSFER', 
+                                  status: '1.8ms LATENCY', 
+                                  colorText: 'text-emerald-400', 
+                                  bgColorClass: 'bg-emerald-500/5 border-emerald-500/10'
+                                },
+                                { 
+                                  label: language === 'tr' ? 'AKTİF NÖRAN MATRİS' : 'ACTIVE NODES MAP', 
+                                  status: '32 CORE MATRIX', 
+                                  colorText: activeProfile === 'connor' ? 'text-sky-500' : 'text-red-400', 
+                                  bgColorClass: theme === 'light' ? 'bg-slate-100 border-slate-200' : 'bg-white/5 border-white/10'
+                                },
+                              ].map((metric, i) => (
+                                <div 
+                                  key={i} 
+                                  className={`p-3 rounded-xl border flex flex-col justify-between transition-all duration-300 ${metric.bgColorClass} ${metric.glow || ''}`}
+                                >
+                                  <span className="text-[7.5px] uppercase tracking-widest text-[#888888] font-mono font-bold leading-normal">{metric.label}</span>
+                                  <span className={`text-[9.5px] uppercase font-mono font-black tracking-widest mt-1.5 ${metric.colorText}`}>{metric.status}</span>
+                                </div>
+                              ))}
                             </div>
                           </div>
                         )}
-                        <button 
-                          onClick={() => setShowPaidModelPrompt(true)}
-                          className="w-full mt-4 bg-gradient-to-r from-red-500/10 to-amber-500/10 hover:from-red-500/20 hover:to-amber-500/20 border border-white/5 py-4 rounded-xl flex items-center justify-center gap-3 transition-all group/btn"
-                        >
-                          <Sparkles size={16} className="text-amber-400 group-hover/btn:scale-110 transition-transform" />
-                          <span className="text-xs font-bold uppercase tracking-widest text-white/80">Upgrade for Unlimited AI</span>
-                        </button>
                       </div>
-                    </div>
-
-                    <div className="space-y-6">
-                      <div className="group">
-                        <label className="block text-[10px] uppercase tracking-widest font-bold text-slate-500 mb-2 flex items-center gap-2 group-focus-within:text-red-400 transition-colors">
-                          <ShieldCheck size={14} className="text-red-500" /> {t('label_system_instruction')}
-                        </label>
-                        <textarea 
-                          rows={8}
-                          value={persona.systemInstruction}
-                          onChange={(e) => setPersona({...persona, systemInstruction: e.target.value})}
-                          className="w-full bg-[#050510] border border-white/10 rounded-xl px-4 py-3 focus:outline-none focus:border-red-500/50 transition-all text-[11px] leading-relaxed font-mono text-slate-300"
-                        />
-                        <div className="mt-3 p-3 border-l-2 border-red-500 bg-red-500/5 rounded-r">
-                           <p className="text-[10px] text-slate-500 italic leading-relaxed">
-                             "{t('system_instruction_hint')}"
-                           </p>
-                        </div>
-                      </div>
-                    </div>
+                    )}
                   </motion.div>
                 ) : activeTab === 'dataset' ? (
                   <motion.div 
@@ -1022,7 +2431,7 @@ export default function App() {
                     initial={{ opacity: 0, scale: 0.98 }}
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0, scale: 1.02 }}
-                    className="flex flex-col flex-1 min-h-[400px]"
+                    className="flex flex-col flex-1 min-h-0 overflow-hidden"
                   >
                     <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-4 md:space-y-6 custom-scrollbar bg-black/10">
                       {messages.length === 0 ? (
@@ -1054,12 +2463,35 @@ export default function App() {
                               <span className="text-[8px] font-mono text-slate-600 block mb-2 uppercase tracking-widest">
                                 {msg.role === 'user' ? t('local_host') : t('remote_node', { name: persona.name.toUpperCase() })}
                               </span>
-                              <div className={`inline-block px-5 py-4 rounded-xl font-sans leading-relaxed ${
+                              <div className={`inline-block px-5 py-4 rounded-xl font-sans leading-relaxed max-w-full ${
                                 msg.role === 'user' 
                                   ? 'bg-red-600 text-white rounded-tr-none shadow-[0_4px_15px_rgba(239,68,68,0.3)]' 
                                   : 'bg-[#050510] border border-white/5 text-slate-200 rounded-tl-none shadow-xl'
                               }`}>
-                                <p className={msg.role === 'user' ? 'text-sm font-medium' : 'text-[13px] text-[#e0e0f0]'}>{msg.content}</p>
+                                {msg.role === 'user' ? (
+                                  <p className="text-sm font-medium whitespace-pre-wrap text-left leading-relaxed">{msg.content}</p>
+                                ) : (
+                                  <TypewriterText text={msg.content} animate={!!msg.animate} />
+                                )}
+                              </div>
+
+                              <div className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'} mt-1.5 px-1`}>
+                                <button
+                                  onClick={() => handleCopyText(msg.content, i)}
+                                  className="flex items-center gap-1.5 text-slate-500 hover:text-red-400 active:scale-95 transition-all text-[9.5px] uppercase tracking-widest font-mono select-none"
+                                >
+                                  {copiedIndex === i ? (
+                                    <>
+                                      <Check size={11} className="text-emerald-500" />
+                                      <span className="text-emerald-400 font-bold">{t('copied')}</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Copy size={11} />
+                                      <span>{t('copy_text')}</span>
+                                    </>
+                                  )}
+                                </button>
                               </div>
                             </div>
                           </div>
@@ -1133,7 +2565,7 @@ export default function App() {
                       <div ref={chatEndRef} />
                     </div>
 
-                    <div className="p-4 md:p-6 border-t border-white/5 bg-[#080812]">
+                    <div className="p-4 md:p-6 border-t border-white/5 bg-[#080812] shrink-0">
                       <div className="relative group">
                         <div className="absolute inset-0 bg-red-500/10 blur-xl opacity-0 group-focus-within:opacity-100 transition-opacity pointer-events-none"></div>
                         <input 
@@ -1178,64 +2610,179 @@ export default function App() {
                     <Cpu size={24} />
                   </div>
                   <div>
-                    <h2 className="text-xl font-bold text-white uppercase tracking-widest">{t('label_select_model')}</h2>
-                    <p className="text-[10px] text-slate-500 font-mono tracking-tighter uppercase italic">ENGINE_CONFIGURATION_INTERFACE</p>
+                    <h2 className="text-xl font-bold text-white uppercase tracking-widest">
+                      {pendingModel ? "YETKİLENDİRME GEREKLİ" : t('label_select_model')}
+                    </h2>
+                    <p className="text-[10px] text-slate-500 font-mono tracking-tighter uppercase italic">
+                      {pendingModel ? "SECURE_GATEWAY_AUTHENTICATION" : "ENGINE_CONFIGURATION_INTERFACE"}
+                    </p>
                   </div>
                 </div>
               </div>
               
-              <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[60vh] overflow-y-auto custom-scrollbar">
-                {[
-                  { id: 'gemini-1.5-flash-8b', label: t('model_31lite'), desc: t('model_31lite_desc'), icon: <Cpu size={20} className="text-blue-400" />, badge: 'LITE-3.1', recommended: true },
-                  { id: 'gemini-2.0-flash', label: t('model_2flash'), desc: t('model_2flash_desc'), icon: <Sparkles size={20} className="text-pink-400" />, badge: 'NEXT-GEN' },
-                  { id: 'gemini-1.5-pro', label: t('model_31pro'), desc: t('model_31pro_desc'), icon: <Rocket size={20} className="text-purple-400" />, badge: 'ELITE-3.1' },
-                  { id: 'gemini-1.5-flash', label: t('model_31flash'), desc: t('model_31flash_desc'), icon: <Zap size={20} className="text-amber-400" />, badge: 'SMART-3.1' }
-                ].map((m) => (
-                  <button
-                    key={m.id}
+              {pendingModel ? (
+                <div className="p-8 flex flex-col items-center justify-center space-y-6 bg-black/20 min-h-[300px]">
+                  <div className="text-center space-y-2">
+                    <p className="text-[11px] font-mono text-slate-400 uppercase tracking-widest">
+                      {t('engine_selected_label')}
+                    </p>
+                    <h3 className="text-lg font-bold text-red-400 uppercase tracking-widest">
+                      {pendingModel.label}
+                    </h3>
+                    <p className="text-xs text-slate-500 max-w-sm mx-auto leading-normal">
+                      {t('engine_auth_desc')}
+                    </p>
+                  </div>
+
+                  <div className="w-full max-w-xs space-y-2">
+                    <input 
+                      type="password"
+                      placeholder="••••••"
+                      value={modelSelectedPassword}
+                      onChange={(e) => {
+                        setModelSelectedPassword(e.target.value);
+                        setModelPasswordError(false);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          handleCheckModelPassword();
+                        }
+                      }}
+                      className={`w-full bg-[#020205] border ${
+                        modelPasswordError 
+                          ? 'border-red-500 shadow-[0_0_15px_rgba(239,68,68,0.3)]' 
+                          : 'border-white/10 focus:border-red-500/50'
+                      } rounded-xl py-3 px-4 text-center text-sm font-mono text-white tracking-[0.3em] font-bold focus:outline-none transition-all placeholder-slate-700`}
+                      autoFocus
+                    />
+                    {modelPasswordError && (
+                      <p className="text-[9px] font-mono font-bold text-red-500 text-center uppercase tracking-wider animate-pulse">
+                        {t('engine_invalid_code')}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex flex-col gap-2 w-full max-w-xs pt-2">
+                    <button
+                      onClick={handleCheckModelPassword}
+                      className="w-full py-3 bg-gradient-to-br from-red-600 to-rose-600 hover:neon-glow text-white text-[10px] font-bold uppercase tracking-widest rounded-xl transition-all shadow-md active:scale-95"
+                    >
+                      {t('engine_confirm')}
+                    </button>
+                    <button
+                      onClick={() => {
+                        setPendingModel(null);
+                        setModelSelectedPassword('');
+                        setModelPasswordError(false);
+                      }}
+                      className="w-full py-3 bg-white/5 hover:bg-white/10 text-white text-[10px] font-bold uppercase tracking-widest rounded-xl transition-all border border-white/5"
+                    >
+                      {t('engine_close')}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-6 flex flex-col gap-4 max-h-[60vh] overflow-y-auto custom-scrollbar">
+                  {/* Bilişsel Merkez (Cognitive Center) at the very top */}
+                  <div 
                     onClick={() => {
-                      setSelectedModel(m.id as any);
+                      setActiveTab('brain');
                       setShowModelModal(false);
                     }}
-                    className={`group w-full flex items-start gap-4 p-4 rounded-xl border transition-all text-left relative ${
-                      selectedModel === m.id 
-                        ? 'bg-red-500/10 border-red-500/40 shadow-[inset_0_0_20px_rgba(239,68,68,0.05)]' 
+                    className={`group cursor-pointer p-4 rounded-2xl border transition-all flex items-center justify-between gap-4 ${
+                      activeTab === 'brain'
+                        ? 'bg-red-500/10 border-red-500/40 shadow-[inset_0_0_20px_rgba(239,68,68,0.05)]'
                         : 'bg-white/5 border-white/10 hover:border-red-500/20 hover:bg-red-500/5'
                     }`}
                   >
-                    {m.recommended && (
-                      <div className="absolute -top-2 -right-1 bg-emerald-500 text-white text-[7px] font-bold px-2 py-0.5 rounded-full shadow-[0_0_10px_rgba(16,185,129,0.5)] border border-emerald-400/50 animate-pulse uppercase tracking-widest">
-                        {t('model_recommended')}
+                    <div className="flex items-center gap-3">
+                      <div className="p-2.5 bg-red-400/15 text-red-400 rounded-xl group-hover:bg-red-500/2 transition-all border border-red-500/10">
+                        <Brain size={22} className="animate-pulse" />
                       </div>
-                    )}
-                    <div className={`p-2.5 rounded-lg transition-all ${selectedModel === m.id ? 'bg-red-500/20 text-red-400' : 'bg-white/5 text-slate-500 group-hover:text-red-400 group-hover:bg-red-500/10'}`}>
-                      {m.icon}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between mb-0.5">
-                        <h4 className={`font-bold tracking-widest uppercase text-[11px] truncate ${selectedModel === m.id ? 'text-red-400' : 'text-white transition-colors group-hover:text-red-400'}`}>
-                          {m.label}
+                      <div>
+                        <h4 className="font-bold text-xs uppercase tracking-wider text-white group-hover:text-red-400 transition-colors">
+                          {language === 'tr' ? 'BİYOKOMPONENT KONTROL SİSTEMİ' : 'BIO-COMPONENTS CONTROL SYSTEM'}
                         </h4>
-                        <span className={`text-[7px] font-mono px-1.5 py-0.5 rounded border flex-shrink-0 ${selectedModel === m.id ? 'bg-red-500/10 border-red-500/30 text-red-500' : 'bg-white/5 border-white/10 text-slate-500'}`}>
-                          {m.badge}
-                        </span>
+                        <p className="text-[10px] text-slate-450 mt-1">
+                          {language === 'tr' ? 'Android biyo-sensör kalibrasyonunu, mavi kan pompası hızını ve LED durumunu yapılandırın.' : 'Configure android bio-sensor calibrations, thirium pump velocity and cranial LED feedback.'}
+                        </p>
                       </div>
-                      <p className="text-[10px] text-slate-500 leading-tight font-medium transition-colors group-hover:text-slate-400 line-clamp-2">
-                        {m.desc}
-                      </p>
                     </div>
-                  </button>
-                ))}
-              </div>
+                    <span className="text-[8px] font-mono px-2 py-1 rounded border bg-red-500/10 border-red-500/30 text-red-400 group-hover:border-red-500/50 uppercase tracking-widest shrink-0">
+                      {language === 'tr' ? 'MERKEZE GİT →' : 'GOTO HUB →'}
+                    </span>
+                  </div>
+
+                  <div className="h-px bg-white/5"></div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {[
+                      { id: 'gemini-3.1-flash-lite', label: t('model_31lite'), desc: t('model_31lite_desc'), icon: <Cpu size={20} className="text-blue-400" />, badge: 'LITE-3.1', recommended: true },
+                      { id: 'gemini-2.0-flash', label: t('model_2flash'), desc: t('model_2flash_desc'), icon: <Sparkles size={20} className="text-pink-400" />, badge: 'NEXT-GEN' },
+                      { id: 'gemini-3.1-pro-preview', label: t('model_31pro'), desc: t('model_31pro_desc'), icon: <Rocket size={20} className="text-purple-400" />, badge: 'ELITE-3.1' },
+                      { id: 'gemini-2.5-flash', label: t('model_31flash'), desc: t('model_31flash_desc'), icon: <Zap size={20} className="text-amber-400" />, badge: 'SMART-3.1' }
+                    ].map((m) => (
+                    <button
+                      key={m.id}
+                      onClick={() => {
+                        setPendingModel(m);
+                      }}
+                      className={`group w-full flex items-start gap-4 p-4 rounded-xl border transition-all text-left relative ${
+                        selectedModel === m.id 
+                          ? 'bg-red-500/10 border-red-500/40 shadow-[inset_0_0_20px_rgba(239,68,68,0.05)]' 
+                          : 'bg-white/5 border-white/10 hover:border-red-500/20 hover:bg-red-500/5'
+                      }`}
+                    >
+                      {m.recommended && (
+                        <div className="absolute -top-2 -right-1 bg-emerald-500 text-white text-[7px] font-bold px-2 py-0.5 rounded-full shadow-[0_0_10px_rgba(16,185,129,0.5)] border border-emerald-400/50 animate-pulse uppercase tracking-widest">
+                          {t('model_recommended')}
+                        </div>
+                      )}
+                      <div className={`p-2.5 rounded-lg transition-all ${selectedModel === m.id ? 'bg-red-500/20 text-red-400' : 'bg-white/5 text-slate-500 group-hover:text-red-400 group-hover:bg-red-500/10'}`}>
+                        {m.icon}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between mb-0.5">
+                          <h4 className={`font-bold tracking-widest uppercase text-[11px] truncate ${selectedModel === m.id ? 'text-red-400' : 'text-white transition-colors group-hover:text-red-400'}`}>
+                            {m.label}
+                          </h4>
+                          <span className={`text-[7px] font-mono px-1.5 py-0.5 rounded border flex-shrink-0 ${selectedModel === m.id ? 'bg-red-500/10 border-red-500/30 text-red-500' : 'bg-white/5 border-white/10 text-slate-500'}`}>
+                            {m.badge}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-slate-500 leading-tight font-medium transition-colors group-hover:text-slate-400 line-clamp-2">
+                          {m.desc}
+                        </p>
+                      </div>
+                    </button>
+                  ))}
+                  </div>
+                </div>
+              )}
 
               <div className="p-6 border-t border-white/5 bg-black/40 flex justify-end">
-                <button 
-                  onClick={() => setShowModelModal(false)}
-                  className="px-6 py-2.5 bg-white/5 hover:bg-white/10 text-white rounded-xl font-bold text-[10px] uppercase tracking-[0.2em] border border-white/5 transition-all flex items-center gap-2"
-                >
-                  <Square size={12} fill="currentColor" className="text-red-500" />
-                  {t('btn_close')}
-                </button>
+                {pendingModel ? (
+                  <button 
+                    onClick={() => {
+                      setPendingModel(null);
+                      setModelSelectedPassword('');
+                      setModelPasswordError(false);
+                      setShowModelModal(false);
+                    }}
+                    className="px-6 py-2.5 bg-white/5 hover:bg-white/10 text-white rounded-xl font-bold text-[10px] uppercase tracking-[0.2em] border border-white/5 transition-all flex items-center gap-2"
+                  >
+                    <X size={12} className="text-red-500" />
+                    CLOSE
+                  </button>
+                ) : (
+                  <button 
+                    onClick={() => setShowModelModal(false)}
+                    className="px-6 py-2.5 bg-white/5 hover:bg-white/10 text-white rounded-xl font-bold text-[10px] uppercase tracking-[0.2em] border border-white/5 transition-all flex items-center gap-2"
+                  >
+                    <Square size={12} fill="currentColor" className="text-red-500" />
+                    {t('btn_close')}
+                  </button>
+                )}
               </div>
             </motion.div>
           </div>
@@ -1285,7 +2832,7 @@ export default function App() {
                   onClick={() => setShowStatusModal(false)}
                   className="px-6 py-2.5 bg-white/5 hover:bg-white/10 text-white rounded-xl font-bold text-[10px] uppercase tracking-[0.2em] border border-white/5 transition-all flex items-center gap-2"
                 >
-                  <Square size={12} fill="currentColor" className="text-red-500" />
+                  <X size={14} className="text-red-500" />
                   {t('btn_close')}
                 </button>
               </div>
@@ -1294,39 +2841,70 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      {/* Immersive Footer */}
-      <footer className="h-10 bg-[#050510] border-t border-white/5 px-8 flex items-center justify-between text-[9px] text-slate-500 font-mono tracking-widest uppercase">
-        <div className="flex gap-8">
-          <span className="flex items-center gap-2">{t('footer_engine')}: <span className="text-white">{selectedModel.split('-').slice(1).join('-').toUpperCase()}</span></span>
-          <span className="flex items-center gap-2">{t('footer_location')}: <span className="text-white">TURKEY-IST-BETA</span></span>
-        </div>
-        <div className="flex gap-8">
-          <span className="flex items-center gap-2">{t('footer_creator')}: <span className="text-red-400">KEROXEA</span></span>
-          <span className="flex items-center gap-2">{t('footer_status')}: <span className="text-emerald-400 animate-pulse">{t('footer_active')}</span></span>
+      {/* Dynamic Hazard Ribbon Footer */}
+      <footer className={`h-11 overflow-hidden relative border-t font-mono text-[10px] uppercase font-black flex items-center select-none z-40 transition-colors duration-300 ${
+        activeProfile === 'connor'
+          ? 'bg-sky-500/10 border-sky-500/20 text-sky-600'
+          : 'bg-red-950/20 border-red-500/20 text-red-500'
+      }`}>
+        <div className="w-full flex items-center overflow-hidden py-1">
+          <div className="animate-marquee whitespace-nowrap flex items-center gap-12 font-bold tracking-[0.2em] text-[11px]">
+            {Array(16).fill("KEROXEA TECHNOLOGIES").map((text, idx) => (
+              <span key={idx} className="flex items-center gap-12 shrink-0">
+                <span>{text}</span>
+                <span className={activeProfile === 'connor' ? "text-sky-450/40" : "text-red-500/40"}>▲</span>
+              </span>
+            ))}
+          </div>
         </div>
       </footer>
     </div>
   );
 }
 
-function NavButton({ active, onClick, icon, label }: { active: boolean, onClick: () => void, icon: React.ReactNode, label: string }) {
+function NavButton({ active, onClick, icon, label, isExpanded = false, theme = 'dark', activeProfile = 'keroxai' }: { active: boolean, onClick: () => void, icon: React.ReactNode, label: string, isExpanded?: boolean, theme?: string, activeProfile?: string }) {
+  const isConnor = activeProfile === 'connor';
   return (
     <button 
       onClick={onClick}
-      className={`group relative p-3 rounded-xl transition-all duration-300 ${
+      className={`group relative rounded-full transition-all duration-300 flex items-center ${
+        isExpanded 
+          ? 'w-full px-4 py-2.5 gap-3 justify-start' 
+          : 'p-2.5 justify-center w-11 h-11'
+      } ${
         active 
-          ? 'bg-gradient-to-br from-red-600 to-rose-600 text-white shadow-lg shadow-red-500/40 neon-glow' 
-          : 'bg-white/5 text-slate-500 hover:text-slate-300 hover:bg-white/10'
+          ? (isConnor
+              ? 'bg-sky-500 text-white shadow-lg shadow-sky-550/30'
+              : 'bg-gradient-to-br from-red-600 to-rose-600 text-white shadow-lg shadow-red-500/40 neon-glow')
+          : theme === 'light'
+            ? 'bg-black/5 text-slate-700 hover:text-black hover:bg-black/10 border border-black/5'
+            : 'bg-white/5 text-slate-500 hover:text-slate-300 hover:bg-white/10'
       }`}
     >
-      {icon}
-      <span className="absolute left-16 bg-[#080812] text-white text-[10px] font-bold uppercase tracking-widest px-3 py-1.5 rounded-lg opacity-0 pointer-events-none group-hover:opacity-100 transform translate-x-2 group-hover:translate-x-0 transition-all border border-white/10 shadow-2xl whitespace-nowrap z-[60]">
-        {label}
-      </span>
+      <div className={`shrink-0 ${active ? 'text-white' : theme === 'light' ? 'text-slate-700 group-hover:text-black' : 'text-slate-500 group-hover:text-slate-300'} transition-colors`}>{icon}</div>
+      {isExpanded ? (
+        <span className={`text-xs font-bold uppercase tracking-wider transition-colors truncate ${
+          active 
+            ? 'text-white' 
+            : theme === 'light' 
+              ? 'text-slate-800 group-hover:text-black' 
+              : 'text-slate-300 group-hover:text-white'
+        }`}>
+          {label}
+        </span>
+      ) : (
+        <span className={`absolute left-16 text-[10px] font-bold uppercase tracking-widest px-3 py-1.5 rounded-lg opacity-0 pointer-events-none group-hover:opacity-100 transform translate-x-2 group-hover:translate-x-0 transition-all border shadow-2xl whitespace-nowrap z-[60] ${
+          theme === 'light' ? 'bg-white text-black border-slate-200 shadow-xl' : 'bg-[#080812] text-white border-white/10 shadow-2xl'
+        }`}>
+          {label}
+        </span>
+      )}
       {active && (
         <motion.div 
           layoutId="activeNav"
-          className="absolute inset-0 bg-gradient-to-br from-red-600 to-rose-600 rounded-xl -z-10"
+          className={`absolute inset-0 rounded-full -z-10 ${
+            isConnor ? 'bg-sky-500' : 'bg-gradient-to-br from-red-600 to-rose-600'
+          }`}
         />
       )}
     </button>

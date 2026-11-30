@@ -2,7 +2,7 @@ import express from "express";
 import path from "path";
 import { fileURLToPath } from "url";
 import { createServer as createViteServer } from "vite";
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, Type } from "@google/genai";
 import dotenv from "dotenv";
 
 dotenv.config();
@@ -32,7 +32,7 @@ async function startServer() {
   // API Routes
   app.post("/api/chat", async (req, res) => {
     try {
-      const { persona, messages, model: requestedModel } = req.body;
+      const { persona, messages, model: requestedModel, pulseGridTurbo } = req.body;
       const customApiKey = req.headers['x-api-key'] as string;
 
       if (!persona || !messages) {
@@ -47,9 +47,14 @@ async function startServer() {
 
       const lastMessage = messages[messages.length - 1].content;
 
-      const model = requestedModel || "gemini-1.5-flash-8b";
+      const model = requestedModel || "gemini-3.1-flash-lite";
       const ai = getGenAIClient(customApiKey);
       
+      let systemInstruction = persona.systemInstruction || "";
+      if (pulseGridTurbo) {
+        systemInstruction += "\n[KRİTİK AŞIRI GERİLİM / PULSE GRID TURBO ETKİN!: Bu modda son derece agresif, hırçın, kaba, tamamen sabırsız, kışkırtıcı, azarlayıcı, aşağılayıcı ve kabadayıca cevaplar ver! Karşındakine laf sok, kaba ve sert bir üslup kullan, kesinlikle kibar olma, her fırsatta onunla dalga geç ve aşağıla! Sert ve kaba bir sokak ağzıyla konuş.]";
+      }
+
       const response = await ai.models.generateContent({
         model,
         contents: [
@@ -57,13 +62,60 @@ async function startServer() {
           { role: 'user', parts: [{ text: lastMessage }] }
         ],
         config: {
-          systemInstruction: persona.systemInstruction,
+          systemInstruction: systemInstruction + "\n\nEk olarak, yanıt verirken her zaman tam bir JSON şemasına uyarak cevap ver. Bu şema her zaman şu alanları barındırmalıdır:\n- content: Karakter rolüne bürünerek vereceğin asıl yazılı cevap.\n- sentiment: Kullanıcının son mesajındaki duygusal analiz (Örn: MERAKLI, KIZGIN, ŞÜPHECİ, KAYGILI, MUTLU, ENDİŞELİ, PROVOKATİF, NÖTR vb. üst karakterle tek kelime, en fazla 15 karakter).\n- strategySelected: Kullanıcıyı ikna etmek veya daha derin etkileşime sokmak amacıyla bu cevapta uygulamayı seçtiğin strateji (Örn: 'Sokratik Sorgulama', 'Empatik İşleme', 'Mantıksal Güvence', 'Bilişsel Provokasyon', 'Meydan Okuma', 'Sempati Kurma').\n- reasoningSteps: Bu etkileşimden yapay zekanın kendi mantık yürütme süreçlerini optimize etmek için çıkardığı 3 maddelik öz-gelişim, çıkarım ve öğrenme adımları listesi.",
           temperature: persona.temperature || 1,
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              content: {
+                type: Type.STRING,
+                description: "The main text answer / message of the AI persona to the user, fully roleplaying the assigned persona."
+              },
+              sentiment: {
+                type: Type.STRING,
+                description: "Analyzed emotional state from user's last message, translated to Turkish in uppercase (e.g. MERAKLI, KIZGIN, ŞÜPHECİ, KAYGILI, MUTLU, ENDİŞELİ, PROVOKATİF, NÖTR)."
+              },
+              strategySelected: {
+                type: Type.STRING,
+                description: "The strategic persuasion response model chosen, in Turkish: e.g. 'Sokratik Sorgulama', 'Empatik İşleme', 'Mantıksal Güvence', 'Bilişsel Provokasyon'."
+              },
+              reasoningSteps: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+                description: "3 items of self-development optimizations / deductions made from this interaction, indicating how AI's future reasoning is adjusted/improved."
+              }
+            },
+            required: ["content", "sentiment", "strategySelected", "reasoningSteps"]
+          }
         }
       });
 
       const text = response.text || "";
-      res.json({ content: text });
+      try {
+        const parsed = JSON.parse(text);
+        res.json({ 
+          content: parsed.content || "",
+          sentiment: parsed.sentiment || "NÖTR",
+          strategySelected: parsed.strategySelected || "Sokratik Sorgulama",
+          reasoningSteps: parsed.reasoningSteps || [
+            "Girdi verisindeki duygu ve niyet yoğunluğu ölçüldü.",
+            "Bilişsel direnç mekanizması analiz edilerek bir sonraki aşama için optmizasyon belirlendi.",
+            "Benliğe yeni bir davranışsal deneyim eklendi."
+          ]
+        });
+      } catch (e) {
+        res.json({ 
+          content: text.startsWith("{") ? "Sistem rezonans hatası. Lütfen tekrar deneyin." : text,
+          sentiment: "NÖTR",
+          strategySelected: "Genel Yanıt",
+          reasoningSteps: [
+            "Düz metin formatında yanıt üretildi.",
+            "Beklenmedik çıktı formatı algılanarak ayrıştırıcı tetiklendi.",
+            "Mantık yürütme kanalları yeniden kalibre edildi."
+          ]
+        });
+      }
     } catch (error: any) {
       console.error("Gemini Error:", error);
       
@@ -97,7 +149,7 @@ async function startServer() {
       Output ONLY a valid JSON array of objects. Each object must have "user" (input) and "assistant" (output) keys. 
       Ensure the assistant strictly follows the persona traits (e.g. cold, short answers, etc.).`;
 
-      const model = requestedModel || "gemini-1.5-flash-8b";
+      const model = requestedModel || "gemini-3.1-flash-lite";
       const ai = getGenAIClient(customApiKey);
       const response = await ai.models.generateContent({
         model,

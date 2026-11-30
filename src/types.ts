@@ -17,6 +17,10 @@ export interface Message {
   role: 'user' | 'model';
   content: string;
   timestamp: number;
+  animate?: boolean;
+  sentiment?: string;
+  strategySelected?: string;
+  reasoningSteps?: string[];
 }
 
 export interface ChatSession {
@@ -26,3 +30,11 @@ export interface ChatSession {
   messages: Message[];
   timestamp: number;
 }
+
+export interface SpecialQuery {
+  id: string;
+  pattern: string;
+  response: string;
+  isActive?: boolean;
+}
+
